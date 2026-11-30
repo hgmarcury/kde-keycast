@@ -2571,10 +2571,16 @@ private:
   void addMouseButton(const QString &keyName) {
     const QString visualName = displayName(keyName);
 
-    qDebug() << "KDE KeyCast addMouseButton:"
-             << "input=" << keyName << "display=" << visualName;
+    QStringList keys = currentModifierNames();
+    keys.append(visualName);
 
-    addVisualEntry(QStringList{visualName}, false);
+    const bool combination = keys.size() > 1;
+
+    qDebug() << "KDE KeyCast addMouseButton:"
+             << "input=" << keyName
+             << "display=" << keys;
+
+    addVisualEntry(keys, combination);
   }
 
   void addMouseWheel(const QString &axisName, double axisValue) {
@@ -2583,9 +2589,8 @@ private:
       return;
     }
 
-    const bool shiftPressed =
-        pressedModifiers.contains(QStringLiteral("KEY_LEFTSHIFT")) ||
-        pressedModifiers.contains(QStringLiteral("KEY_RIGHTSHIFT"));
+    const QStringList modifiers = currentModifierNames();
+    const bool shiftPressed = modifiers.contains(QStringLiteral("Shift"));
 
     QString label;
 
@@ -2624,44 +2629,48 @@ private:
     }
 
     qDebug() << "KDE KeyCast wheel:" << axisName << axisValue << label
-             << "shift=" << shiftPressed;
+             << "modifiers=" << modifiers;
 
     if (pauseInput)
       return;
+
     /*
      * -----------------------------------------------------------
-     * SHIFT + WHEEL
+     * MODIFIER + WHEEL
      *
-     * Una única entrada de combinación:
+     * Una única entrada por combinación:
      *
-     *     [ Shift ] + [ Wheel ← ×3 ]
+     *   [ Ctrl ] + [ Wheel ↑ ×3 ]
+     *   [ Ctrl ] + [ Shift ] + [ Wheel → ×2 ]
      *
-     * El pintado de combinaciones ya proporciona la serigrafía
-     * ⇧ de Shift.
+     * Cada combinación mantiene su propio contador.
      * -----------------------------------------------------------
      */
 
-    if (shiftPressed) {
+    if (!modifiers.isEmpty()) {
 
-      const QStringList keys{QStringLiteral("Shift"), label};
+      QStringList keys = modifiers;
+      keys.append(label);
 
       /*
-       * Buscar la combinación Shift + Wheel que ya está visible.
+       * Buscar una rueda con exactamente los mismos modificadores.
        */
       for (int i = visualQueue.size() - 1; i >= 0; --i) {
 
         VisualEntry &entry = visualQueue[i];
 
-        if (!entry.combination || entry.keys.size() != 2 ||
-            entry.keys.first() != QStringLiteral("Shift")) {
+        if (!entry.combination ||
+            entry.keys.size() != keys.size() ||
+            entry.keys.mid(0, modifiers.size()) != modifiers) {
 
           continue;
         }
 
-        const QString oldWheel = entry.keys.at(1);
+        const QString oldWheel = entry.keys.last();
 
-        const bool oldIsWheel = oldWheel.startsWith(QStringLiteral("Wheel ")) ||
-                                oldWheel.startsWith(QStringLiteral("◎"));
+        const bool oldIsWheel =
+            oldWheel.startsWith(QStringLiteral("Wheel ")) ||
+            oldWheel.startsWith(QStringLiteral("◎"));
 
         if (!oldIsWheel)
           continue;
@@ -2669,7 +2678,7 @@ private:
         /*
          * MISMA DIRECCIÓN:
          *
-         * solamente incrementamos ×2, ×3...
+         * incrementamos ×2, ×3...
          */
         if (oldWheel == label) {
 
@@ -2686,11 +2695,9 @@ private:
         /*
          * DIRECCIÓN DISTINTA:
          *
-         * sustituimos únicamente la rueda.
-         *
-         * Shift permanece en la misma entrada.
+         * sustituimos la rueda y reiniciamos el contador.
          */
-        entry.keys[1] = label;
+        entry.keys[entry.keys.size() - 1] = label;
 
         entry.repeatCount = 1;
 
@@ -2704,7 +2711,7 @@ private:
       }
 
       /*
-       * Primera rueda con Shift.
+       * Primera rueda de esta combinación.
        */
       VisualEntry entry;
 
@@ -2736,8 +2743,9 @@ private:
     addVisualEntry(QStringList{label}, false);
 
     qDebug() << "KDE KeyCast wheel:" << axisName << axisValue << label
-             << "shift=" << shiftPressed;
+             << "modifiers=" << modifiers;
   }
+
   void finishCombination() {
     if (!combinationActive)
       return;
