@@ -1,6 +1,6 @@
 # Maintainer: Marc G. <hgmarcury@gmail.com>
 pkgname=kde-keycast
-pkgver=1.1.0
+pkgver=1.2.0
 pkgrel=1
 pkgdesc="Keyboard and mouse visualizer for KDE Plasma"
 arch=('x86_64')

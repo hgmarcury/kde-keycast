@@ -1,3 +1,12 @@
+kde-keycast (1.2.0-1) resolute; urgency=medium
+
+  * Add the native KWin cursor effect and automatic package integration.
+  * Support modifier combinations with mouse buttons and wheel events.
+  * Add native packaging for Fedora, openSUSE, and Arch Linux.
+  * Retire AppImage as an official distribution format.
+
+ -- Marc G. <hgmarcury@gmail.com>  Mon, 30 Nov 2026 20:19:00 +0100
+
 kde-keycast (1.1.0-1) resolute; urgency=medium
 
   * Initial Debian package for KDE KeyCast.

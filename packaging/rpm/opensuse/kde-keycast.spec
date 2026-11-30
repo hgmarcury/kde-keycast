@@ -1,6 +1,6 @@
 
 Name:           kde-keycast
-Version:        1.1.0
+Version:        1.2.0
 %global commit 212d952
 Release:        1
 Summary:        Keyboard and mouse visualizer for KDE Plasma
