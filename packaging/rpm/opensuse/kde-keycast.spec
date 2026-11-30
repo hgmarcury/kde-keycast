@@ -63,7 +63,11 @@ install -m 644 vendor/showmethekey-cli/LICENSE \
 rm -f %{buildroot}%{_bindir}/uninstall-kde-keycast
 
 %post
-/usr/bin/reconfigure-kde-keycast || :
+if [ "$1" -eq 1 ]; then
+    /usr/bin/reconfigure-kde-keycast --enable || :
+else
+    /usr/bin/reconfigure-kde-keycast --enable-if-unset || :
+fi
 
 %preun
 if [ "$1" -eq 0 ]; then

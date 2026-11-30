@@ -1,0 +1,83 @@
+# Maintainer: Marc G. <hgmarcury@gmail.com>
+pkgname=kde-keycast
+pkgver=1.1.0
+pkgrel=1
+pkgdesc="Keyboard and mouse visualizer for KDE Plasma"
+arch=('x86_64')
+url="https://github.com/hgmarcury/kde-keycast"
+license=('GPL-3.0-or-later' 'Apache-2.0')
+
+_commit=1bc4ecf9bee809159dc4b2a69ebb5baa50e42858
+
+depends=(
+    'kwin'
+    'qt6-base'
+    'qt6-tools'
+    'kconfig'
+    'libinput'
+    'systemd'
+    'systemd-libs'
+    'libevdev'
+    'libxkbcommon'
+    'wayland'
+    'polkit'
+    'shadow'
+    'util-linux'
+    'glibc'
+    'coreutils'
+    'grep'
+    'sed'
+    'sudo'
+)
+
+makedepends=(
+    'cmake'
+    'gcc'
+    'extra-cmake-modules'
+    'vulkan-headers'
+    'qt6-base'
+    'qt6-tools'
+    'kwin'
+    'libinput'
+    'systemd-libs'
+    'libevdev'
+    'libxkbcommon'
+    'wayland'
+    'pkgconf'
+)
+
+install="$pkgname.install"
+source=("$pkgname::git+https://github.com/hgmarcury/kde-keycast.git#commit=$_commit")
+sha256sums=('SKIP')
+
+build() {
+    cmake \
+        -S "$srcdir/$pkgname" \
+        -B "$srcdir/$pkgname/build" \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/usr \
+        -DKDE_KEYCAST_REQUIRE_KWIN_EFFECT=ON \
+        -DKDE_INSTALL_USE_QT_SYS_PATHS=ON \
+        -DKDE_INSTALL_LIBEXECDIR=lib
+
+    cmake --build "$srcdir/$pkgname/build" --parallel "$(nproc)"
+}
+
+package() {
+    DESTDIR="$pkgdir" cmake --install "$srcdir/$pkgname/build"
+
+    # Package managers own installation and removal.
+    rm -f "$pkgdir/usr/bin/uninstall-kde-keycast"
+
+    install -Dm644 "$srcdir/$pkgname/LICENSE" \
+        "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+
+    install -Dm644 "$srcdir/$pkgname/THIRD-PARTY-NOTICES" \
+        "$pkgdir/usr/share/licenses/$pkgname/THIRD-PARTY-NOTICES"
+
+    install -Dm644 "$srcdir/$pkgname/vendor/showmethekey-cli/LICENSE" \
+        "$pkgdir/usr/share/licenses/$pkgname/showmethekey-cli-LICENSE"
+
+    install -Dm644 "$srcdir/$pkgname/README.md" \
+        "$pkgdir/usr/share/doc/$pkgname/README.md"
+}

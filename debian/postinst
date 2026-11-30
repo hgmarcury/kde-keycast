@@ -3,7 +3,11 @@ set -e
 
 case "$1" in
     configure)
-        /usr/bin/reconfigure-kde-keycast || true
+        if [ -z "${2:-}" ]; then
+            /usr/bin/reconfigure-kde-keycast --enable || true
+        else
+            /usr/bin/reconfigure-kde-keycast --enable-if-unset || true
+        fi
         ;;
 esac
 

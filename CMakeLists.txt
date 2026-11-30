@@ -358,7 +358,7 @@ install(CODE "
 if(\"\$ENV{DESTDIR}\" STREQUAL \"\")
     message(STATUS \"Requesting KWin reconfiguration...\")
     execute_process(
-        COMMAND \"${CMAKE_INSTALL_FULL_BINDIR}/reconfigure-kde-keycast\"
+        COMMAND \"${CMAKE_INSTALL_FULL_BINDIR}/reconfigure-kde-keycast\" --enable
         RESULT_VARIABLE KDE_KEYCAST_RECONFIGURE_RESULT
     )
     if(NOT KDE_KEYCAST_RECONFIGURE_RESULT EQUAL 0)
