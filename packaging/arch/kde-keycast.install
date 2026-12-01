@@ -1,0 +1,83 @@
+_reconfigure_kwin() {
+    if [[ -x /usr/bin/reconfigure-kde-keycast ]]; then
+        /usr/bin/reconfigure-kde-keycast "$@" || true
+    fi
+}
+
+post_install() {
+    _reconfigure_kwin --enable
+}
+
+post_upgrade() {
+    _reconfigure_kwin --enable-if-unset
+}
+
+pre_remove() {
+    local appimage_dir="/usr/lib/kde-keycast-appimage"
+    local appimage_policy="/usr/share/polkit-1/actions/com.github.hgmarcury.kde-keycast-appimage.policy"
+    local present=0
+    local valid=0
+    local file
+
+    local -a executables=(
+        "$appimage_dir/showmethekey-cli"
+        "$appimage_dir/configure-kde-keycast-permissions"
+        "$appimage_dir/remove-kde-keycast-permissions"
+    )
+
+    local -a data_files=(
+        "$appimage_dir/10-com.github.hgmarcury.kde-keycast.rules"
+        "$appimage_policy"
+    )
+
+    for file in "${executables[@]}"; do
+        if [[ -e "$file" || -L "$file" ]]; then
+            present=$((present + 1))
+            if [[ -f "$file" && ! -L "$file" && -x "$file" ]]; then
+                valid=$((valid + 1))
+            fi
+        fi
+    done
+
+    for file in "${data_files[@]}"; do
+        if [[ -e "$file" || -L "$file" ]]; then
+            present=$((present + 1))
+            if [[ -f "$file" && ! -L "$file" ]]; then
+                valid=$((valid + 1))
+            fi
+        fi
+    done
+
+    if (( present == 0 )); then
+        echo "==> No AppImage installation detected; removing native permissions."
+
+        if [[ ! -x /usr/bin/remove-kde-keycast-permissions ]]; then
+            echo "ERROR: Native permission removal helper is unavailable."
+            return 1
+        fi
+
+        /usr/bin/remove-kde-keycast-permissions --apply || return $?
+
+    elif (( present == 5 && valid == 5 )); then
+        echo "==> AppImage installation detected; preserving shared permissions."
+
+    else
+        echo "ERROR: An incomplete or unverified AppImage installation was detected."
+        echo "Shared permissions have been preserved."
+        echo "Resolve the AppImage installation before removing KDE KeyCast."
+        return 1
+    fi
+}
+
+post_remove() {
+    local directory
+
+    for directory in \
+        /var/lib/kde-keycast/permissions \
+        /var/lib/kde-keycast
+    do
+        if [[ -d "$directory" ]]; then
+            rmdir --ignore-fail-on-non-empty -- "$directory" 2>/dev/null || true
+        fi
+    done
+}

@@ -1,0 +1,14 @@
+#!/bin/sh
+set -e
+
+case "$1" in
+    configure)
+        if [ -z "${2:-}" ]; then
+            /usr/bin/reconfigure-kde-keycast --enable || true
+        else
+            /usr/bin/reconfigure-kde-keycast --enable-if-unset || true
+        fi
+        ;;
+esac
+
+exit 0

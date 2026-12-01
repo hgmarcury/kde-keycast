@@ -1,0 +1,169 @@
+#!/usr/bin/env bash
+
+# Configure the KDE KeyCast KWin script and reconfigure active KDE sessions.
+
+MODE="reconfigure"
+
+case "${1:-}" in
+    "")
+        ;;
+    --enable)
+        MODE="enable"
+        shift
+        ;;
+    --enable-if-unset)
+        MODE="enable-if-unset"
+        shift
+        ;;
+    *)
+        echo "Usage: $0 [--enable|--enable-if-unset]" >&2
+        exit 2
+        ;;
+esac
+
+if [ "$#" -ne 0 ]; then
+    echo "ERROR: Unexpected arguments." >&2
+    exit 2
+fi
+
+LOGINCTL="/usr/bin/loginctl"
+SED="/usr/bin/sed"
+ENV="/usr/bin/env"
+KREADCONFIG="/usr/bin/kreadconfig6"
+KWRITECONFIG="/usr/bin/kwriteconfig6"
+
+if [ ! -x "$LOGINCTL" ]; then
+    echo "ERROR: loginctl is unavailable; cannot process KWin configuration." >&2
+    [ "$MODE" = "reconfigure" ] && exit 0
+    exit 1
+fi
+
+RUNUSER=$(command -v runuser 2>/dev/null) || {
+    echo "ERROR: runuser is unavailable; cannot process KWin configuration." >&2
+    [ "$MODE" = "reconfigure" ] && exit 0
+    exit 1
+}
+
+QDBUS=""
+for candidate in /usr/bin/qdbus6 /usr/bin/qdbus-qt6; do
+    if [ -x "$candidate" ]; then
+        QDBUS="$candidate"
+        break
+    fi
+done
+
+if [ -z "$QDBUS" ]; then
+    echo "ERROR: Qt D-Bus command not found; cannot process KWin configuration." >&2
+    [ "$MODE" = "reconfigure" ] && exit 0
+    exit 1
+fi
+
+if [ "$MODE" != "reconfigure" ]; then
+    if [ ! -x "$KREADCONFIG" ] || [ ! -x "$KWRITECONFIG" ]; then
+        echo "ERROR: KDE Config tools are required to configure the KWin script." >&2
+        exit 1
+    fi
+fi
+
+sessions=$("$LOGINCTL" list-sessions --no-legend 2>/dev/null) || sessions=
+
+printf '%s\n' "$sessions" | while read -r session rest; do
+    [ -n "$session" ] || continue
+
+    properties=$("$LOGINCTL" show-session "$session" \
+        -p User -p Desktop -p Type -p Active -p State 2>/dev/null) || continue
+
+    session_user=$(printf '%s\n' "$properties" | "$SED" -n 's/^User=//p')
+    session_desktop=$(printf '%s\n' "$properties" | "$SED" -n 's/^Desktop=//p')
+    session_type=$(printf '%s\n' "$properties" | "$SED" -n 's/^Type=//p')
+    session_active=$(printf '%s\n' "$properties" | "$SED" -n 's/^Active=//p')
+    session_state=$(printf '%s\n' "$properties" | "$SED" -n 's/^State=//p')
+
+    case "$session_user" in
+        ''|*[!0-9]*) continue ;;
+    esac
+
+    [ "$session_desktop" = "KDE" ] || continue
+    [ "$session_active" = "yes" ] || continue
+    [ "$session_state" = "active" ] || continue
+
+    case "$session_type" in
+        wayland|x11) ;;
+        *) continue ;;
+    esac
+
+    session_name=$(getent passwd "$session_user" | "$SED" -n 's/:.*//p')
+    [ -n "$session_name" ] || continue
+
+    runtime_dir="/run/user/$session_user"
+    [ -S "$runtime_dir/bus" ] || continue
+
+    run_as_session() {
+        "$RUNUSER" -u "$session_name" -- "$ENV" \
+            LC_ALL=C.UTF-8 \
+            XDG_RUNTIME_DIR="$runtime_dir" \
+            DBUS_SESSION_BUS_ADDRESS="unix:path=$runtime_dir/bus" \
+            "$@"
+    }
+
+    echo "==> Processing KWin session $session (user $session_name, UID $session_user)..."
+
+    case "$MODE" in
+        enable)
+            echo "==> Enabling KDE KeyCast KWin script..."
+            if ! run_as_session "$KWRITECONFIG" \
+                --file kwinrc \
+                --group Plugins \
+                --key kde-keycastEnabled \
+                --type bool true \
+                --notify; then
+                echo "ERROR: Could not enable KDE KeyCast KWin script for $session_name." >&2
+                exit 1
+            fi
+            ;;
+        enable-if-unset)
+            current=$(run_as_session "$KREADCONFIG" \
+                --file kwinrc \
+                --group Plugins \
+                --key kde-keycastEnabled) || {
+                echo "ERROR: Could not read KWin script preference for $session_name." >&2
+                exit 1
+            }
+
+            case "$current" in
+                "")
+                    echo "==> No existing preference; enabling KDE KeyCast KWin script..."
+                    if ! run_as_session "$KWRITECONFIG" \
+                        --file kwinrc \
+                        --group Plugins \
+                        --key kde-keycastEnabled \
+                        --type bool true \
+                        --notify; then
+                        echo "ERROR: Could not enable KDE KeyCast KWin script for $session_name." >&2
+                        exit 1
+                    fi
+                    ;;
+                true)
+                    echo "==> KDE KeyCast KWin script is already enabled."
+                    ;;
+                false)
+                    echo "==> Preserving the user's disabled preference."
+                    ;;
+                *)
+                    echo "ERROR: Unexpected KWin script preference: '$current'." >&2
+                    exit 1
+                    ;;
+            esac
+            ;;
+    esac
+
+    echo "==> Requesting KWin reconfiguration..."
+
+    if run_as_session "$QDBUS" org.kde.KWin /KWin reconfigure; then
+        echo "==> KWin reconfiguration requested successfully."
+    else
+        echo "WARNING: Could not reconfigure KWin in session $session."
+    fi
+done
+
+exit $?

@@ -34,10 +34,11 @@ KDE KeyCast displays pressed keys and key combinations visually, using XKB to co
 - Displays combinations involving `Ctrl`, `Alt`, `AltGr`, `Meta`, and `Shift` when appropriate.
 - Represents special keys using appropriate names or symbols.
 - Detects and displays mouse events, including mouse wheel scrolling.
+- Supports modifier combinations with mouse buttons and the mouse wheel, including scroll direction and repetition counts.
 - Automatically detects the system language, with Spanish translation and English fallback.
 - Includes a compact mode for displaying only relevant key combinations.
 - Provides KDE/Plasma integration through a system tray icon.
-- Includes optional KWin integration.
+- Integrates with KWin, including a configurable visual mouse cursor effect.
 
 ## Project status
 
@@ -45,7 +46,7 @@ KDE KeyCast is actively developed and distributed through GitHub.
 
 The project is organized into independent components to make the codebase easier to maintain and extend.
 
-KDE KeyCast provides CMake-based installation and an AppImage build, including optional KWin integration. Its interface automatically follows the system language, with Spanish available and English as the fallback.
+KDE KeyCast is distributed through native packages for Debian/Ubuntu, Fedora, and openSUSE. Arch Linux users can build a native package using the provided PKGBUILD. Release information and available package artifacts are published through GitHub Releases. Its interface automatically follows the system language, with Spanish available and English as the fallback.
 
 ## Dependencies
 
@@ -129,15 +130,9 @@ Users must log out and log in again after their group membership changes.
 
 Without the required permissions, KDE KeyCast may start normally but will not display keyboard or mouse events.
 
-### Optional KWin integration
+### KWin integration
 
-KWin integration requires the following KDE tools:
-
-- `kpackagetool6`
-- `kwriteconfig6`
-- `qdbus6`
-
-These tools are not required to run KDE KeyCast normally.
+KDE KeyCast integrates with KWin. The native packages install the KWin integration automatically. The visual mouse cursor effect is optional and can be enabled or disabled from the application's **Show mouse** setting.
 
 ## Building
 
@@ -210,7 +205,7 @@ It also installs the following helper scripts:
 - `configure-kde-keycast-permissions`
 - `remove-kde-keycast-permissions`
 
-KWin integration is optional and is not installed or enabled automatically by the CMake installation. It can be installed later from KDE KeyCast or with the dedicated `install-kwin-kde-keycast` helper.
+The KWin integration files are installed with KDE KeyCast. When installing through a native package, the KWin script is configured automatically. With a manual CMake installation, additional configuration may be required. The visual mouse cursor effect remains disabled until enabled through the application's **Show mouse** setting.
 
 ### Installing from a clean system
 
@@ -246,25 +241,6 @@ The dedicated `uninstall-kwin-kde-keycast` helper removes only the KWin integrat
 
 User configuration is preserved.
 
-### AppImage
-
-An AppImage build is also available. It can install the KDE KeyCast desktop entry and application icons into the user's desktop environment:
-
-```bash
-./kde-keycast-x86_64.AppImage --install
-```
-
-KWin integration is optional and is not installed automatically.
-
-KWin integration can then be installed from the KDE KeyCast application, or manually using the bundled KWin installer.
-
-To remove the AppImage application integration:
-
-```bash
-./kde-keycast-x86_64.AppImage --uninstall
-```
-
-The AppImage uninstall operation also removes KWin integration if installed, unless a valid native KDE KeyCast installation is detected.
 
 ## Distribution-specific dependencies
 
@@ -330,19 +306,9 @@ The `input` group should be listed.
 
 Without the required permissions, KDE KeyCast may start normally but will not display keyboard or mouse events.
 
-#### Optional KWin integration
+#### KWin integration
 
-KWin integration is optional and can be installed from the KDE KeyCast application or manually with:
-
-```bash
-./packaging/install-kwin-kde-keycast.sh
-```
-
-To remove only the KWin integration:
-
-```bash
-./packaging/uninstall-kwin-kde-keycast.sh
-```
+The Fedora package installs the KWin integration automatically. The visual mouse cursor effect can be enabled or disabled from the application's **Show mouse** setting.
 
 Fedora provides the Qt 6 D-Bus utility as `qdbus-qt6` rather than `qdbus6`. KDE KeyCast automatically detects either name.
 
@@ -389,60 +355,20 @@ sudo cmake --install build
 KDE KeyCast has currently been tested successfully on:
 
 - **KDE neon** — KDE Plasma on Wayland
-- **Kubuntu 26.04.1 LTS** — KDE Plasma 6.6.6 on Wayland
-- **Fedora 44 KDE** — KDE Plasma 6.7.5 on Wayland
+- **Kubuntu 26.04.1 LTS** — KDE Plasma 6.6.6 on Wayland (DEB package)
+- **openSUSE Tumbleweed** — KDE Plasma on Wayland (RPM package)
+- **Fedora 44 KDE** — KDE Plasma on Wayland (RPM package)
 - **EndeavourOS KDE** — KDE Plasma on Wayland
 
 Additional distributions will be added here as they are tested on clean installations.
 
-## Optional KWin integration
+## KWin integration
 
-KDE KeyCast includes a script for optionally installing its KWin integration:
+KDE KeyCast installs its KWin integration as part of the application installation. When installed through a native package, the KWin script is configured automatically during installation and updates.
 
-```text
-install-kwin-kde-keycast
-```
+The visual mouse cursor effect is disabled by default and can be enabled or disabled using **Show mouse** in the KDE KeyCast context menu.
 
-KWin integration is not enabled automatically when KDE KeyCast is installed.
-
-The script can install, update, or remove the KWin script and reconfigure KWin when necessary.
-
-KDE KeyCast can run normally without KWin integration.
-
-## AppImage
-
-The project includes tools and scripts for building an AppImage.
-
-The resulting AppImage can be run directly without installation:
-
-```bash
-./dist/kde-keycast-x86_64.AppImage
-```
-
-The AppImage also provides optional installation and uninstallation helpers.
-
-To install the AppImage for the current user:
-
-```bash
-./dist/kde-keycast-x86_64.AppImage --install
-```
-
-This creates the user's desktop launcher and icon files.
-KWin integration is optional and is not installed or enabled automatically by the AppImage installation.
-
-To remove the AppImage installation:
-
-```bash
-./dist/kde-keycast-x86_64.AppImage --uninstall
-```
-
-The AppImage uninstall operation also removes KWin integration if installed, unless a valid native KDE KeyCast installation is detected.
-
-Detailed instructions for building the AppImage are available in:
-
-```text
-packaging/appimage/README.md
-```
+KDE KeyCast can still display keyboard and mouse input without enabling the visual cursor effect.
 
 ## License
 

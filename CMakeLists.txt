@@ -5,14 +5,31 @@
 cmake_minimum_required(VERSION 3.16)
 
 project(kde-keycast
-  VERSION 1.1.0
+  VERSION 1.2.0
   LANGUAGES C CXX
 )
+
+# KDE KeyCast uses Qt 6 exclusively.
+set(QT_MAJOR_VERSION 6)
 
 find_package(ECM REQUIRED NO_MODULE)
 set(CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
 
 include(KDEInstallDirs)
+
+option(
+    KDE_KEYCAST_REQUIRE_KWIN_EFFECT
+    "Fail configuration if the native KWin cursor effect cannot be built"
+    OFF
+)
+
+set(KDE_KEYCAST_KWIN_SCRIPT_INSTALL_DIR
+    "${KDE_INSTALL_DATADIR}/kwin/scripts"
+)
+
+set(KDE_KEYCAST_KWIN_EFFECT_DIR
+    "${KDE_INSTALL_FULL_PLUGINDIR}/kwin/effects/plugins"
+)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_CXX_STANDARD 17)
@@ -72,6 +89,20 @@ pkg_check_modules(WAYLAND REQUIRED
     wayland-client
 )
 
+# Native KWin cursor effect
+if(KDE_KEYCAST_REQUIRE_KWIN_EFFECT)
+    find_package(KWin REQUIRED)
+else()
+    find_package(KWin QUIET)
+endif()
+
+if(KWin_FOUND)
+    message(STATUS "KWin development files found: building cursor effect")
+    add_subdirectory(kwin/effects/kde-keycast-cursor)
+else()
+    message(STATUS "KWin development files not found: skipping cursor effect")
+endif()
+
 add_executable(kde-keycast
     main.cpp
     resources.qrc
@@ -110,10 +141,8 @@ add_executable(kde-keycast
     src/ui/ContextMenu.cpp
     src/ui/StatusToast.cpp
 
-    src/kwin/KWinIntegration.h
-    src/kwin/KWinIntegration.cpp
-    src/kwin/KWinIntegrationDialog.h
-    src/kwin/KWinIntegrationDialog.cpp
+    src/kwin/MouseEffect.h
+    src/kwin/MouseEffect.cpp
 
     src/permissions/PermissionsDialog.h
     src/permissions/PermissionsDialog.cpp
@@ -173,30 +202,6 @@ file(CHMOD
         WORLD_READ WORLD_EXECUTE
 )
 
-configure_file(
-    ${CMAKE_CURRENT_SOURCE_DIR}/packaging/migrate-appimage-to-native.sh.in
-    ${CMAKE_CURRENT_BINARY_DIR}/migrate-appimage-to-native
-    @ONLY
-)
-
-file(CHMOD
-    ${CMAKE_CURRENT_BINARY_DIR}/migrate-appimage-to-native
-    PERMISSIONS
-        OWNER_READ OWNER_WRITE OWNER_EXECUTE
-        GROUP_READ GROUP_WRITE GROUP_EXECUTE
-        WORLD_READ WORLD_EXECUTE
-)
-
-install(CODE "
-    execute_process(
-        COMMAND \"${CMAKE_CURRENT_BINARY_DIR}/migrate-appimage-to-native\" --prepare
-        RESULT_VARIABLE _kde_keycast_migration_prepare_result
-    )
-    if(NOT \"\${_kde_keycast_migration_prepare_result}\" STREQUAL \"0\")
-        message(FATAL_ERROR \"Migración AppImage → nativa cancelada o preparación fallida.\")
-    endif()
-")
-
 install(
     PROGRAMS
         ${CMAKE_CURRENT_BINARY_DIR}/configure-kde-keycast-permissions
@@ -226,7 +231,7 @@ install(
 )
 
 target_compile_definitions(kde-keycast PRIVATE
-    KDE_KEYCAST_LIBEXECDIR="${KDE_INSTALL_LIBEXECDIR}"
+    KDE_KEYCAST_LIBEXECDIR="${KDE_INSTALL_FULL_LIBEXECDIR}"
 )
 
 target_include_directories(kde-keycast PRIVATE
@@ -258,28 +263,10 @@ install(
 )
 
 install(
-    PROGRAMS
-        ${CMAKE_CURRENT_SOURCE_DIR}/packaging/install-kwin-kde-keycast.sh
-    DESTINATION
-        ${CMAKE_INSTALL_BINDIR}
-    RENAME
-        install-kwin-kde-keycast
-)
-
-install(
-    PROGRAMS
-        ${CMAKE_CURRENT_SOURCE_DIR}/packaging/uninstall-kwin-kde-keycast.sh
-    DESTINATION
-        ${CMAKE_INSTALL_BINDIR}
-    RENAME
-        uninstall-kwin-kde-keycast
-)
-
-install(
     DIRECTORY
         ${CMAKE_CURRENT_SOURCE_DIR}/kwin/kde-keycast
     DESTINATION
-        ${CMAKE_INSTALL_DATAROOTDIR}/kde-keycast/kwin
+        ${KDE_KEYCAST_KWIN_SCRIPT_INSTALL_DIR}
 )
 
 install(
@@ -328,16 +315,6 @@ install(
         ${CMAKE_INSTALL_DATAROOTDIR}/metainfo
 )
 
-install(CODE "
-    execute_process(
-        COMMAND \"${CMAKE_CURRENT_BINARY_DIR}/migrate-appimage-to-native\" --finish
-        RESULT_VARIABLE _kde_keycast_migration_finish_result
-    )
-    if(NOT \"\${_kde_keycast_migration_finish_result}\" STREQUAL \"0\")
-        message(FATAL_ERROR \"No se pudo completar la limpieza de la integración AppImage.\")
-    endif()
-")
-
 # Qt Linguist translations
 qt6_add_translations(kde-keycast
     TS_FILES
@@ -351,3 +328,41 @@ install(
     FILES ${KDE_KEYCAST_QM_FILES}
     DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/kde-keycast/translations
 )
+
+
+# KWin session reconfiguration helper
+configure_file(
+    ${CMAKE_CURRENT_SOURCE_DIR}/packaging/reconfigure-kde-keycast.sh.in
+    ${CMAKE_CURRENT_BINARY_DIR}/reconfigure-kde-keycast
+    @ONLY
+)
+
+file(CHMOD
+    ${CMAKE_CURRENT_BINARY_DIR}/reconfigure-kde-keycast
+    PERMISSIONS
+        OWNER_READ OWNER_WRITE OWNER_EXECUTE
+        GROUP_READ GROUP_EXECUTE
+        WORLD_READ WORLD_EXECUTE
+)
+
+install(
+    PROGRAMS
+        ${CMAKE_CURRENT_BINARY_DIR}/reconfigure-kde-keycast
+    DESTINATION
+        ${CMAKE_INSTALL_BINDIR}
+)
+
+# Reconfigure active KWin sessions after a native installation.
+# Skip this step when installing into a staging directory (DESTDIR).
+install(CODE "
+if(\"\$ENV{DESTDIR}\" STREQUAL \"\")
+    message(STATUS \"Requesting KWin reconfiguration...\")
+    execute_process(
+        COMMAND \"${CMAKE_INSTALL_FULL_BINDIR}/reconfigure-kde-keycast\" --enable
+        RESULT_VARIABLE KDE_KEYCAST_RECONFIGURE_RESULT
+    )
+    if(NOT KDE_KEYCAST_RECONFIGURE_RESULT EQUAL 0)
+        message(WARNING \"KWin reconfiguration helper returned an error.\")
+    endif()
+endif()
+")
