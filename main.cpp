@@ -61,10 +61,8 @@
 #include "src/core/VisualEntry.h"
 #include "src/input/InputEvent.h"
 #include "src/input/KWinInputBackend.h"
-#include "src/input/ShowMeTheKeyBackend.h"
 #include "src/kwin/MouseEffect.h"
 #include "src/mouse/WaylandPointer.h"
-#include "src/permissions/PermissionsDialog.h"
 #include "src/settings/Settings.h"
 #include "src/ui/AboutDialog.h"
 #include "src/ui/ContextMenu.h"
@@ -225,28 +223,17 @@ public:
          }
        };
 
-   activeInputBackend = &kwinInputBackend;
+  const bool kwinInputStarted =
+      kwinInputBackend.start(inputEventHandler);
 
-   if (activeInputBackend->start(inputEventHandler)) {
-     qInfo() << "KDE KeyCast: usando backend nativo de KWin";
-     waylandPointer.stop();
-   } else {
-     qWarning() << "KDE KeyCast: backend KWin no disponible; usando ShowMeTheKey";
+  if (kwinInputStarted) {
+    qInfo() << "KDE KeyCast: usando backend nativo de KWin";
+    waylandPointer.stop();
+  } else {
+    qCritical() << "KDE KeyCast: no se pudo iniciar el backend nativo de KWin";
+  }
 
-     activeInputBackend = &showMeTheKeyBackend;
-
-     connect(&showMeTheKeyBackend,
-             &KDEKeyCast::ShowMeTheKeyBackend::backendError, this,
-             [this](const QString &message) {
-               KDEKeyCast::StatusToast::showInputError(this, message);
-             });
-
-     if (!activeInputBackend->start(inputEventHandler)) {
-       qWarning() << "KDE KeyCast: no se pudo iniciar ningún backend de entrada";
-     }
-   }
-
-   timer.setInterval(16);
+  timer.setInterval(16);
 
     connect(&timer, &QTimer::timeout, this, [this] {
       trimVisualQueue();
@@ -271,6 +258,18 @@ public:
     mediaStateTimer.start();
 
     show();
+
+    if (!kwinInputStarted) {
+      QTimer::singleShot(0, this, [this] {
+        KDEKeyCast::StatusToast::showInputError(
+            this,
+            QCoreApplication::translate(
+                "StatusToast",
+                "Could not connect to the KWin input event source."
+            )
+        );
+      });
+    }
   }
 
   ~KeyCast() {
@@ -2897,7 +2896,7 @@ private:
 
   /*
    * ---------------------------------------------------------------
-   * showmethekey-cli
+   * KWin native input
    * ---------------------------------------------------------------
    */
 
@@ -3691,8 +3690,6 @@ private:
   QVector<QStringList> composeKeyLegends;
 
   KDEKeyCast::KWinInputBackend kwinInputBackend;
-  KDEKeyCast::ShowMeTheKeyBackend showMeTheKeyBackend;
-  KDEKeyCast::InputBackend *activeInputBackend = nullptr;
 
   KDEKeyCast::Settings settings;
 
@@ -3864,11 +3861,6 @@ void KeyCast::contextMenuEvent(QContextMenuEvent *event) {
     } else {
       qWarning() << "KDE KeyCast: could not change mouse visibility";
     }
-  };
-
-  actions.manageInputPermissions = [this]() {
-    KDEKeyCast::PermissionsDialog dialog(this);
-    dialog.exec();
   };
 
   actions.addDisplayDuration = [this](QMenu &menu) {

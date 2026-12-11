@@ -13,7 +13,6 @@ PREFIX="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 BINDIR="$SCRIPT_DIR"
 DATADIR="$PREFIX/@CMAKE_INSTALL_DATAROOTDIR@"
-LIBEXECDIR="$PREFIX/@CMAKE_INSTALL_LIBEXECDIR@"
 KWIN_EFFECT_DIR="@KDE_KEYCAST_KWIN_EFFECT_DIR@"
 
 USER_DATA_DIR=""
@@ -46,23 +45,6 @@ else
 fi
 
 echo "==> Uninstalling KDE KeyCast..."
-
-PERMISSION_REMOVER="$BINDIR/remove-kde-keycast-permissions"
-
-if [[ ! -x "$PERMISSION_REMOVER" ]]; then
-    echo "ERROR: Permission removal helper is missing:"
-    echo "  $PERMISSION_REMOVER"
-    echo "No application files have been removed."
-    exit 1
-fi
-
-echo "==> Removing KDE KeyCast permissions..."
-
-if ! "$PERMISSION_REMOVER" --apply; then
-    echo "ERROR: Could not completely remove KDE KeyCast permissions."
-    echo "The application files have been retained for recovery."
-    exit 1
-fi
 
 if [[ -n "$USER_DATA_DIR" ]]; then
     echo "==> Removing KDE KeyCast user desktop integration..."
@@ -161,17 +143,12 @@ rm -f \
     "$BINDIR/install-kwin-kde-keycast" \
     "$BINDIR/uninstall-kwin-kde-keycast" \
     "$BINDIR/uninstall-kde-keycast" \
-    "$BINDIR/configure-kde-keycast-permissions" \
-    "$BINDIR/remove-kde-keycast-permissions" \
-    "$LIBEXECDIR/kde-keycast/showmethekey-cli" \
     "$DATADIR/applications/kde-keycast.desktop" \
     "$DATADIR/icons/hicolor/scalable/apps/keycast-light.svg" \
     "$DATADIR/icons/hicolor/scalable/apps/keycast-dark.svg" \
-    "$DATADIR/metainfo/com.github.hgmarcury.kde-keycast.metainfo.xml" \
-    "$DATADIR/polkit-1/actions/com.github.hgmarcury.kde-keycast.policy"
+    "$DATADIR/metainfo/com.github.hgmarcury.kde-keycast.metainfo.xml"
 
 rm -rf \
-    "$LIBEXECDIR/kde-keycast" \
     "$DATADIR/kde-keycast"
 
 echo "==> KDE KeyCast uninstalled."

@@ -34,7 +34,7 @@ A clear description of what you expected to happen.
 Please complete the following information:
 
 - **KDE KeyCast version:**
-- **Installation type:** Native / AppImage
+- **Installation type:** Native package / Build from source
 - **Linux distribution and version:**
 - **KDE Plasma version:**
 - **Display server:** Wayland

@@ -26,7 +26,7 @@ set_property(
 target_compile_features(kde-keycast-cursor PRIVATE cxx_std_20)
 
 target_include_directories(kde-keycast-cursor PRIVATE
-    "${LIBEVDEV_INCLUDE_DIR}"
+    "${LIBEVDEV_INCLUDE_DIRS}"
 )
 
 if(KWin_VERSION VERSION_LESS "6.8")
@@ -40,7 +40,7 @@ target_link_libraries(kde-keycast-cursor
     PRIVATE
         KWin::kwin
         Qt6::DBus
-        "${LIBEVDEV_LIBRARY}"
+        "${LIBEVDEV_LINK_LIBRARIES}"
 )
 
 # Install ownership marker alongside the cursor effect.

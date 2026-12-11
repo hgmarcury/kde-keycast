@@ -5,7 +5,7 @@ pkgrel=1
 pkgdesc="Keyboard and mouse visualizer for KDE Plasma"
 arch=('x86_64')
 url="https://github.com/hgmarcury/kde-keycast"
-license=('GPL-3.0-or-later' 'Apache-2.0')
+license=('GPL-3.0-or-later')
 
 _commit=a3b9b9e4b4664768295e4742363c0ef37df3e110
 
@@ -14,20 +14,15 @@ depends=(
     'qt6-base'
     'qt6-tools'
     'kconfig'
-    'libinput'
-    'systemd'
-    'systemd-libs'
     'libevdev'
     'libxkbcommon'
     'wayland'
-    'polkit'
-    'shadow'
     'util-linux'
     'glibc'
     'coreutils'
     'grep'
     'sed'
-    'sudo'
+    'polkit'
 )
 
 makedepends=(
@@ -38,8 +33,6 @@ makedepends=(
     'qt6-base'
     'qt6-tools'
     'kwin'
-    'libinput'
-    'systemd-libs'
     'libevdev'
     'libxkbcommon'
     'wayland'
@@ -56,9 +49,7 @@ build() {
         -B "$srcdir/$pkgname/build" \
         -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_INSTALL_PREFIX=/usr \
-        -DKDE_KEYCAST_REQUIRE_KWIN_EFFECT=ON \
-        -DKDE_INSTALL_USE_QT_SYS_PATHS=ON \
-        -DKDE_INSTALL_LIBEXECDIR=lib
+        -DKDE_INSTALL_USE_QT_SYS_PATHS=ON
 
     cmake --build "$srcdir/$pkgname/build" --parallel "$(nproc)"
 }
@@ -75,8 +66,6 @@ package() {
     install -Dm644 "$srcdir/$pkgname/THIRD-PARTY-NOTICES" \
         "$pkgdir/usr/share/licenses/$pkgname/THIRD-PARTY-NOTICES"
 
-    install -Dm644 "$srcdir/$pkgname/vendor/showmethekey-cli/LICENSE" \
-        "$pkgdir/usr/share/licenses/$pkgname/showmethekey-cli-LICENSE"
 
     install -Dm644 "$srcdir/$pkgname/README.md" \
         "$pkgdir/usr/share/doc/$pkgname/README.md"
