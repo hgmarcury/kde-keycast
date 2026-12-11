@@ -60,6 +60,7 @@
 // ============================================================================
 #include "src/core/VisualEntry.h"
 #include "src/input/InputEvent.h"
+#include "src/input/KWinInputBackend.h"
 #include "src/input/ShowMeTheKeyBackend.h"
 #include "src/kwin/MouseEffect.h"
 #include "src/mouse/WaylandPointer.h"
@@ -104,20 +105,23 @@ public:
 
     onlyShortcuts = settings.onlyShortcuts();
 
-    if (settings.mouseEffectEnabled()) {
-      if (KDEKeyCast::MouseEffect::isSupported()) {
-        const bool themeSynced =
-            KDEKeyCast::MouseEffect::setDarkMode(!lightMode);
+    if (KDEKeyCast::MouseEffect::isSupported()) {
+      const bool themeSynced =
+          KDEKeyCast::MouseEffect::setDarkMode(!lightMode);
 
-        const bool effectEnabled =
-            themeSynced && KDEKeyCast::MouseEffect::enable();
+      const bool visibilitySynced =
+          KDEKeyCast::MouseEffect::setVisualEnabled(
+              settings.mouseEffectEnabled());
 
-        if (!effectEnabled) {
-          qWarning() << "KDE KeyCast: could not restore mouse effect";
-        }
-      } else {
-        qWarning() << "KDE KeyCast: mouse effect is not supported";
+      const bool effectEnabled =
+          themeSynced && visibilitySynced &&
+          KDEKeyCast::MouseEffect::enable();
+
+      if (!effectEnabled) {
+        qWarning() << "KDE KeyCast: could not initialize mouse effect";
       }
+    } else {
+      qWarning() << "KDE KeyCast: mouse effect is not supported";
     }
 
     QDBusConnection dbus = QDBusConnection::sessionBus();
@@ -200,34 +204,49 @@ public:
 
     setupWaylandKeyboard();
 
-    connect(&showMeTheKeyBackend,
-            &KDEKeyCast::ShowMeTheKeyBackend::backendError, this,
-            [this](const QString &message) {
-              KDEKeyCast::StatusToast::showInputError(this, message);
-            });
+    const KDEKeyCast::InputBackend::EventHandler inputEventHandler =
+       [this](const KDEKeyCast::InputEvent &event) {
+         if (event.isKeyboard()) {
+           handleKeyboardInputEvent(event);
+           return;
+         }
 
-    showMeTheKeyBackend.start([this](const KDEKeyCast::InputEvent &event) {
-      if (event.isKeyboard()) {
-        handleKeyboardInputEvent(event);
-        return;
-      }
+         if (event.isMouse()) {
 
-      if (event.isMouse()) {
+           if (event.isWheel()) {
+             addMouseWheel(event.keyName, event.wheelDelta);
+             return;
+           }
 
-        if (event.isWheel()) {
-          addMouseWheel(event.keyName, event.wheelDelta);
-          return;
-        }
+           if (event.action == KDEKeyCast::InputAction::Pressed &&
+               !event.keyName.isEmpty()) {
+             addMouseButton(event.keyName);
+           }
+         }
+       };
 
-        if (event.action == KDEKeyCast::InputAction::Pressed) {
+   activeInputBackend = &kwinInputBackend;
 
-          if (!event.keyName.isEmpty())
-            addMouseButton(event.keyName);
-        }
-      }
-    });
+   if (activeInputBackend->start(inputEventHandler)) {
+     qInfo() << "KDE KeyCast: usando backend nativo de KWin";
+     waylandPointer.stop();
+   } else {
+     qWarning() << "KDE KeyCast: backend KWin no disponible; usando ShowMeTheKey";
 
-    timer.setInterval(16);
+     activeInputBackend = &showMeTheKeyBackend;
+
+     connect(&showMeTheKeyBackend,
+             &KDEKeyCast::ShowMeTheKeyBackend::backendError, this,
+             [this](const QString &message) {
+               KDEKeyCast::StatusToast::showInputError(this, message);
+             });
+
+     if (!activeInputBackend->start(inputEventHandler)) {
+       qWarning() << "KDE KeyCast: no se pudo iniciar ningún backend de entrada";
+     }
+   }
+
+   timer.setInterval(16);
 
     connect(&timer, &QTimer::timeout, this, [this] {
       trimVisualQueue();
@@ -269,8 +288,7 @@ public:
 
     settings.setOnlyShortcuts(onlyShortcuts);
 
-    settings.setMouseEffectEnabled(KDEKeyCast::MouseEffect::isEnabled());
-
+    // La preferencia visual se guarda al cambiar el interruptor.
     if (KDEKeyCast::MouseEffect::isEnabled()) {
       if (!KDEKeyCast::MouseEffect::disable()) {
         qWarning() << "KDE KeyCast: could not unload mouse effect";
@@ -2571,14 +2589,12 @@ private:
   void addMouseButton(const QString &keyName) {
     const QString visualName = displayName(keyName);
 
+
     QStringList keys = currentModifierNames();
     keys.append(visualName);
 
     const bool combination = keys.size() > 1;
 
-    qDebug() << "KDE KeyCast addMouseButton:"
-             << "input=" << keyName
-             << "display=" << keys;
 
     addVisualEntry(keys, combination);
   }
@@ -3674,7 +3690,9 @@ private:
   QStringList composeSequence;
   QVector<QStringList> composeKeyLegends;
 
+  KDEKeyCast::KWinInputBackend kwinInputBackend;
   KDEKeyCast::ShowMeTheKeyBackend showMeTheKeyBackend;
+  KDEKeyCast::InputBackend *activeInputBackend = nullptr;
 
   KDEKeyCast::Settings settings;
 
@@ -3816,7 +3834,7 @@ void KeyCast::contextMenuEvent(QContextMenuEvent *event) {
   state.mouseEffectSupported = KDEKeyCast::MouseEffect::isSupported();
 
   state.mouseEffectEnabled =
-      state.mouseEffectSupported && KDEKeyCast::MouseEffect::isEnabled();
+      state.mouseEffectSupported && settings.mouseEffectEnabled();
 
   KDEKeyCast::ContextMenu::Actions actions;
 
@@ -3835,22 +3853,16 @@ void KeyCast::contextMenuEvent(QContextMenuEvent *event) {
   actions.toggleAlwaysOnTop = [this]() { toggleAlwaysOnTop(); };
 
   actions.toggleMouseEffect = [this]() {
-    bool success = false;
+    const bool visualEnabled = !settings.mouseEffectEnabled();
 
-    if (KDEKeyCast::MouseEffect::isEnabled()) {
-      success = KDEKeyCast::MouseEffect::disable();
-    } else {
-      success = KDEKeyCast::MouseEffect::setDarkMode(!lightMode);
-
-      if (success) {
-        success = KDEKeyCast::MouseEffect::enable();
-      }
-    }
+    const bool success =
+        KDEKeyCast::MouseEffect::isEnabled() &&
+        KDEKeyCast::MouseEffect::setVisualEnabled(visualEnabled);
 
     if (success) {
-      settings.setMouseEffectEnabled(KDEKeyCast::MouseEffect::isEnabled());
+      settings.setMouseEffectEnabled(visualEnabled);
     } else {
-      qWarning() << "KDE KeyCast: could not change mouse effect state";
+      qWarning() << "KDE KeyCast: could not change mouse visibility";
     }
   };
 

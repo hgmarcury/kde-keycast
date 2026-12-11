@@ -16,6 +16,7 @@ public:
   static bool disable();
 
   static bool setDarkMode(bool dark);
+  static bool setVisualEnabled(bool enabled);
 };
 
 } // namespace KDEKeyCast

@@ -112,6 +112,8 @@ add_executable(kde-keycast
 
     src/input/InputEvent.h
     src/input/InputBackend.h
+    src/input/KWinInputBackend.h
+    src/input/KWinInputBackend.cpp
     src/input/ShowMeTheKeyBackend.h
     src/input/ShowMeTheKeyBackend.cpp
     src/input/InputReader.h
