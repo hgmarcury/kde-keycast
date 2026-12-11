@@ -1,6 +1,6 @@
 Name:           kde-keycast
 Version:        1.3.0
-%global commit a3b9b9e4b4664768295e4742363c0ef37df3e110
+%global commit f3841b8
 Release:        1%{?dist}
 Summary:        Keyboard and mouse visualizer for KDE Plasma
 License:        GPL-3.0-or-later
