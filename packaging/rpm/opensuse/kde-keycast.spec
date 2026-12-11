@@ -1,6 +1,6 @@
 
 Name:           kde-keycast
-Version:        1.2.0
+Version:        1.3.0
 %global commit a3b9b9e4b4664768295e4742363c0ef37df3e110
 Release:        1
 Summary:        Keyboard and mouse visualizer for KDE Plasma
@@ -93,5 +93,10 @@ fi
 %{_datadir}/kde-keycast/translations/kde-keycast_es.qm
 
 %changelog
+* Fri Dec 11 2026 Marc G. <hgmarcury@gmail.com> - 1.3.0-1
+- Replace ShowMeTheKey with the native KWin input backend.
+- Remove AppImage support and obsolete input permission management.
+- Require KWin development files to build the application.
+
 * Wed Nov 25 2026 Marc G. <hgmarcury@gmail.com> - 1.1.0-1
 - Initial openSUSE Tumbleweed RPM packaging

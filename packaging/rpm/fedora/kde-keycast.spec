@@ -1,7 +1,7 @@
 Name:           kde-keycast
-Version:        1.2.0
+Version:        1.3.0
 %global commit a3b9b9e4b4664768295e4742363c0ef37df3e110
-Release:        2%{?dist}
+Release:        1%{?dist}
 Summary:        Keyboard and mouse visualizer for KDE Plasma
 License:        GPL-3.0-or-later
 URL:            https://github.com/hgmarcury/kde-keycast
@@ -98,6 +98,11 @@ fi
 %{_datadir}/kde-keycast/translations/kde-keycast_es.qm
 
 %changelog
+* Fri Dec 11 2026 Marc G. <hgmarcury@gmail.com> - 1.3.0-1
+- Replace ShowMeTheKey with the native KWin input backend.
+- Remove AppImage support and obsolete input permission management.
+- Require KWin development files to build the application.
+
 * Fri Dec 04 2026 Marc G. <hgmarcury@gmail.com> - 1.2.0-2
 - Rebuild cursor effect for KWin 6.8.4 on Fedora 45.
 - Keep the KWin cursor effect mandatory during compilation.
