@@ -16,8 +16,8 @@
       physical mouse wheel events in an unobtrusive on-screen overlay.
     </p>
     <p>
-      KDE KeyCast includes a modified ShowMeTheKey backend that adds physical
-      mouse wheel event detection.
+      KDE KeyCast uses a native KWin effect to capture keyboard and mouse
+      input events on KDE Plasma.
     </p>
   </description>
 
@@ -30,6 +30,6 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
-    <release version="@PROJECT_VERSION@" date="2026-11-19"/>
+    <release version="@PROJECT_VERSION@"/>
   </releases>
 </component>

@@ -1,8 +1,16 @@
-<p align="center"> <picture> <source media="(prefers-color-scheme: dark)" srcset="resources/icons/keycast-light.svg"> <source media="(prefers-color-scheme: light)" srcset="resources/icons/keycast-dark.svg"> <img src="resources/icons/keycast-dark.svg" width="180" alt="KDE KeyCast"> </picture> </p>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="resources/icons/keycast-light.svg">
+    <source media="(prefers-color-scheme: light)" srcset="resources/icons/keycast-dark.svg">
+    <img src="resources/icons/keycast-dark.svg" width="180" alt="KDE KeyCast">
+  </picture>
+</p>
 
 <h1 align="center">KDE KeyCast</h1>
 
-<p align="center"> Visual keyboard and mouse indicator for Linux/KDE, designed especially for presentations, tutorials, and screencasts. </p>
+<p align="center">
+  Visual keyboard and mouse indicator for Linux/KDE, designed especially for presentations, tutorials, and screencasts.
+</p>
 
 <p align="center">
   <a href="https://github.com/hgmarcury/kde-keycast/releases/latest">
@@ -24,138 +32,98 @@
   <img src="resources/screenshots/kde-keycast.png" alt="KDE KeyCast screenshot" width="800">
 </p>
 
-KDE KeyCast displays pressed keys and key combinations visually, using XKB to correctly interpret keyboard input according to the active keyboard layout.
+KDE KeyCast displays pressed keys, key combinations, and mouse activity visually. It uses XKB to interpret keyboard input according to the active keyboard layout and a native KWin effect to receive keyboard and mouse events.
 
 ## Features
 
-- Captures keyboard events using the bundled ShowMeTheKey backend.
-- Uses XKB to correctly resolve keys according to the system keyboard layout.
+- Captures keyboard and mouse events through the native KWin input backend.
+- Uses XKB to resolve keys according to the active system keyboard layout.
 - Displays characters produced by `Shift`.
 - Displays combinations involving `Ctrl`, `Alt`, `AltGr`, `Meta`, and `Shift` when appropriate.
 - Represents special keys using appropriate names or symbols.
-- Detects and displays mouse events, including mouse wheel scrolling.
+- Detects mouse buttons and wheel scrolling.
 - Supports modifier combinations with mouse buttons and the mouse wheel, including scroll direction and repetition counts.
 - Automatically detects the system language, with Spanish translation and English fallback.
 - Includes a compact mode for displaying only relevant key combinations.
 - Provides KDE/Plasma integration through a system tray icon.
-- Integrates with KWin, including a configurable visual mouse cursor effect.
+- Includes a native KWin cursor effect with configurable visual feedback.
 
 ## Project status
 
 KDE KeyCast is actively developed and distributed through GitHub.
 
-The project is organized into independent components to make the codebase easier to maintain and extend.
+The project is distributed through native packages for Debian/Ubuntu, Fedora, and openSUSE. Arch Linux users can build a native package using the provided PKGBUILD.
 
-KDE KeyCast is distributed through native packages for Debian/Ubuntu, Fedora, and openSUSE. Arch Linux users can build a native package using the provided PKGBUILD. Release information and available package artifacts are published through GitHub Releases. Its interface automatically follows the system language, with Spanish available and English as the fallback.
+Release information and available package artifacts are published through [GitHub Releases](https://github.com/hgmarcury/kde-keycast/releases).
+
+## Architecture
+
+KWin is the mandatory native input event source for KDE KeyCast.
+
+The architecture consists of two main components:
+
+- **KWin effect:** receives keyboard and mouse events through KWin's native input event observation API and sends them to the application over session D-Bus.
+- **KDE KeyCast application:** listens for those events and handles keyboard interpretation, mouse activity, and on-screen visualization.
+
+The KWin effect is required for input capture. The visual cursor and click effect is optional and can be enabled or disabled from the application's **Show mouse** setting. Disabling visual rendering does not disable input event capture.
+
+KDE KeyCast does not read `/dev/input` devices directly and does not require membership in the `input` group or a dedicated input-device permission configuration.
 
 ## Dependencies
 
 ### Build dependencies
 
-KDE KeyCast requires the following development dependencies:
+KDE KeyCast requires:
 
 - CMake
-- A C/C++ compiler with C++17 support
+- A C/C++ compiler with C++17 support (the KWin effect uses C++20)
 - Extra CMake Modules (ECM)
-- pkg-config
-- Qt 6
+- pkg-config or pkgconf
+- Qt 6: Widgets, DBus, Core, and LinguistTools
+- KWin development files
 - libxkbcommon
-- Wayland
-- libinput
-- libudev
-- libevdev
+- Wayland client development files
+- libevdev development files
 
-The project does **not** require an external installation of `showmethekey-cli`.
-
-The ShowMeTheKey backend used by KDE KeyCast is included in the project and compiled from source. It is a modified version of ShowMeTheKey that adds support for detecting physical mouse wheel events.
+KWin is mandatory because its native effect provides the application's input event source.
 
 ### Runtime dependencies
 
-Once installed, KDE KeyCast uses the corresponding runtime libraries for:
+The runtime environment must provide:
 
+- KDE Plasma with KWin
 - Qt 6
+- KWin and its effect infrastructure
 - libxkbcommon
 - Wayland
-- libinput
-- libudev
 - libevdev
+- KDE configuration and D-Bus utilities used by the integration scripts
 
-These libraries are normally provided by a modern Linux distribution running KDE Plasma.
-
-### Input device permissions
-
-KDE KeyCast needs permission to read keyboard and mouse events from Linux input devices under:
-
-```text
-/dev/input/event*
-```
-
-Depending on the distribution, these permissions may not be available to the current user by default.
-
-There are two ways to grant access:
-
-**Option 1: Use the `input` group**
-
-On systems where this is the intended configuration, add the user to the group:
-
-```bash
-sudo usermod -aG input "$USER"
-```
-
-Log out and log in again for the new group membership to take effect.
-
-**Security note:** Membership in `input` may grant access to input devices beyond those used by KDE KeyCast.
-
-**Option 2: Configure optional KDE KeyCast Polkit permissions**
-
-For system-wide installations, KDE KeyCast provides an optional configuration that creates a dedicated `kde-keycast` group and installs a Polkit rule for its bundled input backend.
-
-To configure it, run:
-
-```bash
-configure-kde-keycast-permissions
-```
-
-The script explains the permissions and asks for confirmation before making system changes. Administrative privileges are required. Only users explicitly added to the dedicated group are granted this authorization, and the rule applies to local, active sessions.
-
-To remove the permissions configured by this helper, run:
-
-```bash
-remove-kde-keycast-permissions
-```
-
-Users must log out and log in again after their group membership changes.
-
-**Important:** This configuration grants sensitive access to keyboard and mouse events. Only authorize users you trust. Neither the group nor the active Polkit rule is created automatically during installation.
-
-Without the required permissions, KDE KeyCast may start normally but will not display keyboard or mouse events.
-
-### KWin integration
-
-KDE KeyCast integrates with KWin. The native packages install the KWin integration automatically. The visual mouse cursor effect is optional and can be enabled or disabled from the application's **Show mouse** setting.
+Native packages declare their required runtime dependencies and install the KWin integration automatically.
 
 ## Building
 
 The project uses CMake.
 
-For example:
+Clone the repository:
+
+```bash
+git clone https://github.com/hgmarcury/kde-keycast.git
+cd kde-keycast
+```
+
+Configure and build:
 
 ```bash
 cmake -S . -B build
 cmake --build build -j$(nproc)
 ```
 
-To install into a local test directory:
-
-```bash
-cmake --install build --prefix "$(pwd)/build/test-install"
-```
-
-The following package instructions apply to building KDE KeyCast from source.
+The build includes both the KDE KeyCast application and the mandatory KWin cursor effect plugin.
 
 ### Debian / Ubuntu / Kubuntu
 
-On Debian-based distributions such as Ubuntu and Kubuntu:
+Install the required development dependencies:
 
 ```bash
 sudo apt update
@@ -163,96 +131,29 @@ sudo apt install \
     build-essential \
     cmake \
     extra-cmake-modules \
-    pkg-config \
+    pkgconf \
     qt6-base-dev \
+    qt6-tools-dev \
+    kwin-dev \
     libxkbcommon-dev \
     libwayland-dev \
-    libinput-dev \
-    libudev-dev \
     libevdev-dev
 ```
 
-Then clone and build the project:
+Then configure and build:
 
 ```bash
-git clone https://github.com/hgmarcury/kde-keycast.git
-cd kde-keycast
 cmake -S . -B build
 cmake --build build -j$(nproc)
 ```
 
-### Installing from CMake
-
-After building the project, KDE KeyCast can be installed into a chosen prefix:
-
-```bash
-cmake --install build --prefix "$HOME/.local"
-```
-
-For a system-wide installation:
-
-```bash
-sudo cmake --install build --prefix /usr/local
-```
-
-The installation includes KDE KeyCast, the bundled ShowMeTheKey backend, the desktop entry, icons, metadata, and the files required for optional KWin integration.
-
-It also installs the following helper scripts:
-
-- `uninstall-kde-keycast`
-- `install-kwin-kde-keycast`
-- `uninstall-kwin-kde-keycast`
-- `configure-kde-keycast-permissions`
-- `remove-kde-keycast-permissions`
-
-The KWin integration files are installed with KDE KeyCast. When installing through a native package, the KWin script is configured automatically. With a manual CMake installation, additional configuration may be required. The visual mouse cursor effect remains disabled until enabled through the application's **Show mouse** setting.
-
-### Installing from a clean system
-
-After installing KDE KeyCast, make sure the current user has the required access to `/dev/input/event*` as described in [Input device permissions](#input-device-permissions).
-
-Then launch:
-
-```bash
-kde-keycast
-```
-
-KDE KeyCast should report the use of its bundled ShowMeTheKey backend in the terminal.
-
-## Uninstalling
-
-A CMake installation can be removed using the installed `uninstall-kde-keycast` script.
-
-For example, when installed into `/usr/local`:
-
-```bash
-sudo /usr/local/bin/uninstall-kde-keycast
-```
-
-When installed into the user's local prefix:
-
-```bash
-~/.local/bin/uninstall-kde-keycast
-```
-
-The `uninstall-kde-keycast` script removes the installed KDE KeyCast files and, as an exception, also removes the KDE KeyCast KWin integration if it is installed.
-
-The dedicated `uninstall-kwin-kde-keycast` helper removes only the KWin integration.
-
-User configuration is preserved.
-
-
-## Distribution-specific dependencies
-
-### Debian / Ubuntu
-
-The required packages are listed in the [Debian / Ubuntu / Kubuntu](#debian--ubuntu--kubuntu) section above.
+A KDE Plasma development environment providing the KWin CMake package and headers is required.
 
 ### Fedora
 
-KDE KeyCast has been tested successfully on **Fedora 44 KDE Plasma (Wayland)**.
+KDE KeyCast has been tested successfully on Fedora KDE Plasma (Wayland).
 
-Install the required build dependencies:
+Install the build dependencies:
 
 ```bash
 sudo dnf install \
@@ -262,14 +163,18 @@ sudo dnf install \
     extra-cmake-modules \
     pkgconf-pkg-config \
     qt6-qtbase-devel \
+    qt6-qttools-devel \
+    qt6-qtdeclarative-devel \
+    kwin-devel \
+    kf6-kconfig-devel \
+    kf6-kcoreaddons-devel \
+    kf6-kwindowsystem-devel \
     libxkbcommon-devel \
     wayland-devel \
-    libinput-devel \
-    systemd-devel \
     libevdev-devel
 ```
 
-Clone the repository and build KDE KeyCast:
+Then clone and build:
 
 ```bash
 git clone https://github.com/hgmarcury/kde-keycast.git
@@ -278,47 +183,13 @@ cmake -S . -B build
 cmake --build build -j$(nproc)
 ```
 
-Install it:
-
-```bash
-sudo cmake --install build
-```
-
-#### Input device permissions
-
-KDE KeyCast reads input events from `/dev/input/event*`.
-
-On Fedora, these devices are normally accessible to members of the `input` group. If your user is not already a member of this group, add it with:
-
-```bash
-sudo usermod -aG input $USER
-```
-
-Then log out and back in, or reboot.
-
-You can verify the group membership with:
-
-```bash
-groups
-```
-
-The `input` group should be listed.
-
-Without the required permissions, KDE KeyCast may start normally but will not display keyboard or mouse events.
-
-#### KWin integration
-
-The Fedora package installs the KWin integration automatically. The visual mouse cursor effect can be enabled or disabled from the application's **Show mouse** setting.
-
-Fedora provides the Qt 6 D-Bus utility as `qdbus-qt6` rather than `qdbus6`. KDE KeyCast automatically detects either name.
-
-Package names may vary between Fedora releases.
+Package names and development dependencies may vary between Fedora releases.
 
 ### Arch Linux and EndeavourOS
 
-KDE KeyCast has been tested successfully on **EndeavourOS KDE Plasma (Wayland)**, an Arch Linux-based distribution.
+KDE KeyCast has been tested successfully on EndeavourOS KDE Plasma (Wayland).
 
-Expected packages on Arch Linux and EndeavourOS are:
+Install the required packages:
 
 ```bash
 sudo pacman -S \
@@ -327,13 +198,14 @@ sudo pacman -S \
     extra-cmake-modules \
     pkgconf \
     qt6-base \
+    qt6-tools \
+    kwin \
     libxkbcommon \
     wayland \
-    libinput \
     libevdev
 ```
 
-Clone the repository and build KDE KeyCast:
+Then clone and build:
 
 ```bash
 git clone https://github.com/hgmarcury/kde-keycast.git
@@ -342,13 +214,83 @@ cmake -S . -B build
 cmake --build build -j$(nproc)
 ```
 
-Install it:
+Arch Linux itself has not yet been tested on a clean installation. Package names and system configuration may vary between Arch-based distributions.
+
+## Installing from CMake
+
+After building, KDE KeyCast can be installed system-wide or into a user-selected prefix.
+
+For a system-wide installation under `/usr/local`:
 
 ```bash
+cmake -S . -B build -DCMAKE_INSTALL_PREFIX=/usr/local
+cmake --build build -j$(nproc)
 sudo cmake --install build
 ```
 
-**Arch Linux itself has not yet been tested on a clean installation.** Package names and system configuration may vary between Arch-based distributions.
+For a user-local installation:
+
+```bash
+cmake -S . -B build -DCMAKE_INSTALL_PREFIX="$HOME/.local"
+cmake --build build -j$(nproc)
+cmake --install build
+```
+
+The installation includes:
+
+- KDE KeyCast application
+- Native KWin cursor effect plugin
+- KWin script
+- Desktop entry and application icons
+- Application metadata and translations
+- KWin configuration and reconfiguration helpers
+- Uninstallation helpers
+
+When installation is performed outside a package staging environment, CMake requests KWin reconfiguration. Native distribution packages handle KWin integration during installation and updates.
+
+The visual cursor effect can be enabled or disabled through the application's **Show mouse** setting. Input capture continues independently of that visual preference.
+
+## Running
+
+Launch KDE KeyCast from the application menu or a terminal:
+
+```bash
+kde-keycast
+```
+
+A running KDE Plasma session with KWin and the installed KDE KeyCast effect is required.
+
+## Uninstalling
+
+A CMake installation can be removed using the installed `uninstall-kde-keycast` script.
+
+For an installation under `/usr/local`:
+
+```bash
+sudo /usr/local/bin/uninstall-kde-keycast
+```
+
+For a user-local installation:
+
+```bash
+~/.local/bin/uninstall-kde-keycast
+```
+
+The `uninstall-kde-keycast` script removes KDE KeyCast files and its KWin integration when present.
+
+The dedicated `uninstall-kwin-kde-keycast` helper removes only the KWin integration.
+
+User configuration is preserved. For native packages, use your distribution's package manager.
+
+## KWin integration
+
+KWin is a required part of KDE KeyCast's input architecture.
+
+The application installation includes the native KWin effect and the KWin script. Native packages configure the integration automatically during installation and updates.
+
+The KWin effect remains responsible for receiving keyboard and mouse events even when visual cursor rendering is disabled.
+
+The visual mouse cursor effect is disabled by default and can be enabled or disabled using **Show mouse** in the KDE KeyCast context menu.
 
 ## Tested environments
 
@@ -360,19 +302,11 @@ KDE KeyCast has currently been tested successfully on:
 - **Fedora 44 KDE** — KDE Plasma on Wayland (RPM package)
 - **EndeavourOS KDE** — KDE Plasma on Wayland
 
-Additional distributions will be added here as they are tested on clean installations.
-
-## KWin integration
-
-KDE KeyCast installs its KWin integration as part of the application installation. When installed through a native package, the KWin script is configured automatically during installation and updates.
-
-The visual mouse cursor effect is disabled by default and can be enabled or disabled using **Show mouse** in the KDE KeyCast context menu.
-
-KDE KeyCast can still display keyboard and mouse input without enabling the visual cursor effect.
+Additional distributions will be added as they are tested on clean installations.
 
 ## License
 
-The KDE KeyCast code is distributed under:
+KDE KeyCast is distributed under the:
 
 **GNU General Public License v3.0 or later (GPL-3.0-or-later)**
 
@@ -381,18 +315,6 @@ The full license text is available in:
 ```text
 LICENSE
 ```
-
-The bundled ShowMeTheKey backend is a separate component distributed under:
-
-**Apache License 2.0**
-
-Its original license is preserved in:
-
-```text
-vendor/showmethekey-cli/LICENSE
-```
-
-The backend has been modified for KDE KeyCast, including support for physical mouse wheel events.
 
 Third-party libraries and components retain their respective licenses.
 
@@ -408,16 +330,14 @@ KDE KeyCast is not an official KDE project and is not affiliated with KDE e.V.
 
 KDE KeyCast is an open-source project, and contributions from the community are welcome!
 
-Whether you're a user, developer or simply interested in the project, there are several ways to get involved:
-
-- **Report a bug:** Found something that doesn't work as expected? [Open a bug report](https://github.com/hgmarcury/kde-keycast/issues/new/choose).
-- **Suggest an improvement:** Have an idea for a new feature? [Submit a feature request](https://github.com/hgmarcury/kde-keycast/issues/new/choose).
+- **Report a bug:** [Open a bug report](https://github.com/hgmarcury/kde-keycast/issues/new/choose).
+- **Suggest an improvement:** [Submit a feature request](https://github.com/hgmarcury/kde-keycast/issues/new/choose).
 - **Ask questions and share ideas:** Join [GitHub Discussions](https://github.com/hgmarcury/kde-keycast/discussions).
-- **Contribute code:** Read our [Contributing Guidelines](CONTRIBUTING.md) to learn how to submit changes.
+- **Contribute code:** Read our [Contributing Guidelines](CONTRIBUTING.md).
 
 For significant changes, opening a discussion or issue before implementation is recommended.
 
-Every contribution, suggestion and report is appreciated. Thank you for helping improve KDE KeyCast!
+Every contribution, suggestion, and report is appreciated. Thank you for helping improve KDE KeyCast!
 
 ## Support the Project
 
@@ -428,5 +348,3 @@ Your support is greatly appreciated and helps keep the project going. Thank you!
 ## Project
 
 KDE KeyCast is developed as an independent project for Linux/KDE.
-
-The goal is to provide a simple input indicator suitable for presentations, recordings, and screencasts.

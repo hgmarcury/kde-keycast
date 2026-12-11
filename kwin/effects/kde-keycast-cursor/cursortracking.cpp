@@ -6,6 +6,7 @@
  */
 
 #include <chrono>
+#include <libevdev/libevdev.h>
 #include <effect/effect.h>
 #include <effect/effecthandler.h>
 #include <KConfigGroup>
@@ -25,6 +26,8 @@
 
 #include <epoxy/gl.h>
 
+#include <QDBusConnection>
+#include <QDBusMessage>
 #include <QElapsedTimer>
 #include <QImage>
 #include <QLinearGradient>
@@ -41,21 +44,49 @@
 #include <memory>
 #include <utility>
 
+namespace {
+
+void sendKDEKeyCastInputEvent(const QString &device,
+                              const QString &action,
+                              int linuxCode,
+                              const QString &keyName,
+                              const QString &text,
+                              int mouseAxis,
+                              double wheelDelta,
+                              uint timestamp)
+{
+    QDBusMessage message = QDBusMessage::createSignal(
+        QStringLiteral("/KDEKeyCast"),
+        QStringLiteral("org.kde.KDEKeyCast"),
+        QStringLiteral("inputEvent"));
+
+    message << device << action << linuxCode << keyName << text
+            << mouseAxis << wheelDelta << timestamp;
+
+    QDBusConnection::sessionBus().send(message);
+}
+
+} // namespace
+
 class CursorTrackingEffect : public KWin::Effect {
 private:
   class MouseInputSpy final : public KWin::InputEventSpy {
   public:
     using ButtonCallback =
-        std::function<void(Qt::MouseButton, KWin::PointerButtonState)>;
+        std::function<void(Qt::MouseButton, quint32, KWin::PointerButtonState)>;
     using AxisCallback = std::function<void(KWin::PointerAxisEvent *)>;
+    using KeyboardCallback =
+        std::function<void(const KWin::KeyboardKeyEvent &)>;
 
-    MouseInputSpy(ButtonCallback buttonCallback, AxisCallback axisCallback)
+    MouseInputSpy(ButtonCallback buttonCallback, AxisCallback axisCallback,
+                  KeyboardCallback keyboardCallback)
         : m_buttonCallback(std::move(buttonCallback)),
-          m_axisCallback(std::move(axisCallback)) {}
+          m_axisCallback(std::move(axisCallback)),
+          m_keyboardCallback(std::move(keyboardCallback)) {}
 
     void pointerButton(KWin::PointerButtonEvent *event) override {
       if (event && m_buttonCallback) {
-        m_buttonCallback(event->button, event->state);
+        m_buttonCallback(event->button, event->nativeButton, event->state);
       }
     }
 
@@ -65,9 +96,16 @@ private:
       }
     }
 
+    void keyboardKey(KWin::KeyboardKeyEvent *event) override {
+      if (event && m_keyboardCallback) {
+        m_keyboardCallback(*event);
+      }
+    }
+
   private:
     ButtonCallback m_buttonCallback;
     AxisCallback m_axisCallback;
+    KeyboardCallback m_keyboardCallback;
   };
 
 public:
@@ -77,13 +115,16 @@ public:
     const KConfigGroup config(KWin::effects->config(),
                               QStringLiteral("Effect-kde-keycast-cursor"));
     m_darkMode = config.readEntry("DarkMode", true);
+    m_visualEnabled = config.readEntry("VisualEnabled", true);
 
     m_lastRect = QRect(KWin::Effect::cursorPos().toPoint() + QPoint(20, 20),
                        QSize(72, 112));
     m_visualPosition = m_lastRect.topLeft();
     m_targetPosition = m_visualPosition;
 
-    KWin::effects->addRepaint(KWin::Rect(m_lastRect));
+    if (m_visualEnabled) {
+      KWin::effects->addRepaint(KWin::Rect(m_lastRect));
+    }
 
     m_buttonAnimationTimer.setInterval(16);
     connect(&m_buttonAnimationTimer, &QTimer::timeout, this, [this]() {
@@ -120,7 +161,7 @@ public:
 
       m_lastRect.moveTopLeft(m_visualPosition.toPoint());
 
-      if (previousRect != m_lastRect) {
+      if (previousRect != m_lastRect && m_visualEnabled) {
         KWin::effects->addRepaint(KWin::Rect(previousRect));
         KWin::effects->addRepaint(KWin::Rect(m_lastRect));
       }
@@ -180,7 +221,9 @@ public:
       }
 
       m_textureDirty = true;
-      KWin::effects->addRepaint(KWin::Rect(m_lastRect));
+      if (m_visualEnabled) {
+        KWin::effects->addRepaint(KWin::Rect(m_lastRect));
+      }
 
       const bool halosDone = m_leftClickHalo <= 0.0 &&
                              m_rightClickHalo <= 0.0 &&
@@ -199,18 +242,29 @@ public:
     });
   }
 
+  ~CursorTrackingEffect() override {
+    if (m_inputSpy) {
+      if (KWin::InputRedirection *input = KWin::input()) {
+        input->uninstallInputEventSpy(m_inputSpy.get());
+        qInfo() << "[CursorTracking] Observador de entrada desregistrado";
+      }
+    }
+  }
+
   void reconfigure(ReconfigureFlags flags) override {
     KWin::effects->config()->reparseConfiguration();
 
     const KConfigGroup config(KWin::effects->config(),
                               QStringLiteral("Effect-kde-keycast-cursor"));
     const bool darkMode = config.readEntry("DarkMode", true);
+    const bool visualEnabled = config.readEntry("VisualEnabled", true);
 
-    if (m_darkMode == darkMode) {
+    if (m_darkMode == darkMode && m_visualEnabled == visualEnabled) {
       return;
     }
 
     m_darkMode = darkMode;
+    m_visualEnabled = visualEnabled;
     m_textureDirty = true;
     KWin::effects->addRepaint(KWin::Rect(m_lastRect));
   }
@@ -227,7 +281,49 @@ public:
     if (!m_inputSpy) {
       if (KWin::InputRedirection *input = KWin::input()) {
         m_inputSpy = std::make_unique<MouseInputSpy>(
-            [this](Qt::MouseButton button, KWin::PointerButtonState state) {
+            [this](Qt::MouseButton button, quint32 nativeButton,
+                   KWin::PointerButtonState state) {
+              QString buttonName;
+              int linuxCode = -1;
+
+              switch (nativeButton) {
+              case 0x110:
+                buttonName = QStringLiteral("BTN_LEFT");
+                linuxCode = 0x110;
+                break;
+              case 0x111:
+                buttonName = QStringLiteral("BTN_RIGHT");
+                linuxCode = 0x111;
+                break;
+              case 0x112:
+                buttonName = QStringLiteral("BTN_MIDDLE");
+                linuxCode = 0x112;
+                break;
+              case 0x113:
+              case 0x116: // BTN_BACK: botón lateral 4
+                buttonName = QStringLiteral("BTN_SIDE");
+                linuxCode = 0x113;
+                break;
+              case 0x114:
+              case 0x115: // BTN_FORWARD: botón lateral 5
+                buttonName = QStringLiteral("BTN_EXTRA");
+                linuxCode = 0x114;
+                break;
+              default:
+                break;
+              }
+
+
+              if (!buttonName.isEmpty()) {
+                const bool isPressed =
+                    state == KWin::PointerButtonState::Pressed;
+                sendKDEKeyCastInputEvent(
+                    QStringLiteral("mouse"),
+                    isPressed ? QStringLiteral("pressed")
+                              : QStringLiteral("released"),
+                    linuxCode, buttonName, QString(), 0, 0.0, 0);
+              }
+
               bool *pressed = nullptr;
               qreal *halo = nullptr;
 
@@ -277,14 +373,21 @@ public:
               }
             },
             [this](KWin::PointerAxisEvent *event) {
-              if (event->orientation != Qt::Vertical) {
-                return;
-              }
-
+              const bool vertical = event->orientation == Qt::Vertical;
               const qreal delta =
                   event->deltaV120 != 0 ? event->deltaV120 : event->delta;
 
               if (delta == 0) {
+                return;
+              }
+
+              sendKDEKeyCastInputEvent(
+                  QStringLiteral("mouse"), QStringLiteral("wheel"), -1,
+                  vertical ? QStringLiteral("VERTICAL_SCROLL")
+                           : QStringLiteral("HORIZONTAL_SCROLL"),
+                  QString(), vertical ? 1 : 2, delta, 0);
+
+              if (!vertical) {
                 return;
               }
 
@@ -297,7 +400,63 @@ public:
               }
 
               m_textureDirty = true;
-              KWin::effects->addRepaint(KWin::Rect(m_lastRect));
+              if (m_visualEnabled) {
+                KWin::effects->addRepaint(KWin::Rect(m_lastRect));
+              }
+            },
+            [this](const KWin::KeyboardKeyEvent &event) {
+              const char *linuxName =
+                  libevdev_event_code_get_name(EV_KEY, event.nativeScanCode);
+
+              QString keyName = linuxName
+                  ? QString::fromLatin1(linuxName)
+                  : QString();
+
+              const bool released =
+                  event.state == KWin::KeyboardKeyState::Released;
+
+              sendKDEKeyCastInputEvent(
+                  QStringLiteral("keyboard"),
+                  released ? QStringLiteral("released")
+                           : QStringLiteral("pressed"),
+                  static_cast<int>(event.nativeScanCode),
+                  keyName, event.text, 0, 0.0, 0);
+
+              if (!m_keyboardEventLogged) {
+                qInfo() << "[CursorTracking] Estado de teclado recibido:"
+                        << static_cast<int>(event.state);
+                m_keyboardEventLogged = true;
+              }
+
+              switch (event.state) {
+              case KWin::KeyboardKeyState::Pressed:
+                ++m_keyboardPressCount;
+                if (!m_keyboardPressLogged) {
+                  qInfo() << "[CursorTracking] Teclado: pulsación detectada";
+                  m_keyboardPressLogged = true;
+                }
+                break;
+              case KWin::KeyboardKeyState::Released:
+                ++m_keyboardReleaseCount;
+                if (!m_keyboardReleaseLogged) {
+                  qInfo() << "[CursorTracking] Teclado: liberación detectada";
+                  m_keyboardReleaseLogged = true;
+                }
+                break;
+              case KWin::KeyboardKeyState::Repeated:
+                ++m_keyboardRepeatCount;
+                if (!m_keyboardRepeatLogged) {
+                  qInfo() << "[CursorTracking] Teclado: repetición detectada";
+                  m_keyboardRepeatLogged = true;
+                }
+                break;
+              }
+
+              m_lastKeyboardScanCode = event.nativeScanCode;
+              m_lastKeyboardVirtualKey = event.nativeVirtualKey;
+              m_lastKeyboardKey = event.key;
+              m_lastKeyboardModifiers = event.modifiers;
+
             });
 
         input->installInputEventSpy(m_inputSpy.get());
@@ -336,7 +495,9 @@ public:
       m_buttonAnimationTimer.start();
     }
 
-    data.paint += KWin::Rect(m_lastRect);
+    if (m_visualEnabled) {
+      data.paint += KWin::Rect(m_lastRect);
+    }
 
 #ifdef KDE_KEYCAST_KWIN_LEGACY_API
     KWin::effects->prePaintScreen(data, presentTime);
@@ -372,6 +533,9 @@ public:
     if (!painted)
       KDE_KEYCAST_PAINT_RETURN(false);
 #endif
+
+    if (!m_visualEnabled)
+      KDE_KEYCAST_PAINT_RETURN(true);
 
     if (!KWin::effects->isOpenGLCompositing())
       KDE_KEYCAST_PAINT_RETURN(true);
@@ -427,7 +591,10 @@ public:
       qInfo() << "[CursorTracking] postPaintScreen ejecutado";
       logged = true;
     }
-    KWin::effects->addRepaint(KWin::Rect(m_lastRect.adjusted(-1, -1, 1, 1)));
+    if (m_visualEnabled) {
+      KWin::effects->addRepaint(
+          KWin::Rect(m_lastRect.adjusted(-1, -1, 1, 1)));
+    }
 
     KWin::effects->postPaintScreen();
   }
@@ -760,6 +927,7 @@ private:
   qreal m_forwardClickHalo = 0.0;
 
   bool m_darkMode = true;
+  bool m_visualEnabled = true;
   bool m_textureDirty = true;
   int m_scrollDirection = 0;
   qreal m_scrollStretch = 0.0;
@@ -768,6 +936,18 @@ private:
 
   QTimer m_buttonAnimationTimer;
   QElapsedTimer m_buttonAnimationClock;
+
+  quint64 m_keyboardPressCount = 0;
+  quint64 m_keyboardReleaseCount = 0;
+  quint64 m_keyboardRepeatCount = 0;
+  quint32 m_lastKeyboardScanCode = 0;
+  quint32 m_lastKeyboardVirtualKey = 0;
+  Qt::Key m_lastKeyboardKey = Qt::Key_unknown;
+  Qt::KeyboardModifiers m_lastKeyboardModifiers = Qt::NoModifier;
+  bool m_keyboardEventLogged = false;
+  bool m_keyboardPressLogged = false;
+  bool m_keyboardReleaseLogged = false;
+  bool m_keyboardRepeatLogged = false;
 
   std::unique_ptr<MouseInputSpy> m_inputSpy;
   std::unique_ptr<KWin::GLTexture> m_texture;

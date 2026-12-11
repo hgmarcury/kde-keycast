@@ -34,7 +34,7 @@ Please keep the following guidelines in mind:
 - Keep changes focused and avoid unrelated modifications.
 - Follow the existing code structure and conventions.
 - Preserve compatibility with KDE Plasma on Wayland.
-- Do not replace the bundled modified ShowMeTheKey backend with a system-installed executable.
+- Preserve the native KWin input backend and its event handling.
 - Preserve applicable copyright notices and third-party license information.
 - Include relevant tests or testing information whenever possible.
 

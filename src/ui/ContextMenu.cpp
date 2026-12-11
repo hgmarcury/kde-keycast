@@ -165,15 +165,6 @@ void ContextMenu::exec(QWidget *parent, const QPoint &globalPos,
 
   menu.addSeparator();
 
-  QAction *permissionsAction = menu.addAction(
-      QCoreApplication::translate("ContextMenu", "Manage input permissions…"));
-
-  QObject::connect(permissionsAction, &QAction::triggered, [actions]() {
-    if (actions.manageInputPermissions)
-      actions.manageInputPermissions();
-  });
-
-  menu.addSeparator();
 
   QAction *shortcutsAction = menu.addAction(
       QCoreApplication::translate("ContextMenu", "Keyboard shortcuts"));

@@ -38,8 +38,6 @@ public:
     std::function<void()> toggleClickThrough;
     std::function<void()> toggleAlwaysOnTop;
 
-    std::function<void()> manageInputPermissions;
-
     std::function<void()> showShortcutHelp;
     std::function<void()> showAbout;
     std::function<void()> quit;

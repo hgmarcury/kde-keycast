@@ -9,8 +9,6 @@ Build-Depends:
  kwin-dev,
  qt6-base-dev,
  qt6-tools-dev,
- libinput-dev,
- libudev-dev,
  libevdev-dev,
  libxkbcommon-dev,
  libwayland-dev,
@@ -23,10 +21,10 @@ Architecture: any
 Depends:
  ${shlibs:Depends},
  ${misc:Depends},
+ kwin-wayland,
  pkexec,
  qdbus-qt6,
  libkf6config-bin,
- passwd
 Description: keyboard and mouse visualizer for KDE Plasma
  KDE KeyCast displays keyboard and mouse input events on screen.
  .

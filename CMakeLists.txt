@@ -5,7 +5,7 @@
 cmake_minimum_required(VERSION 3.16)
 
 project(kde-keycast
-  VERSION 1.2.0
+  VERSION 1.3.0
   LANGUAGES C CXX
 )
 
@@ -17,11 +17,7 @@ set(CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
 
 include(KDEInstallDirs)
 
-option(
-    KDE_KEYCAST_REQUIRE_KWIN_EFFECT
-    "Fail configuration if the native KWin cursor effect cannot be built"
-    OFF
-)
+# KWin is the mandatory native input backend.
 
 set(KDE_KEYCAST_KWIN_SCRIPT_INSTALL_DIR
     "${KDE_INSTALL_DATADIR}/kwin/scripts"
@@ -48,39 +44,6 @@ find_package(Qt6 REQUIRED COMPONENTS
 
 find_package(PkgConfig REQUIRED)
 
-find_package(Threads REQUIRED)
-
-find_path(LIBINPUT_INCLUDE_DIR
-    NAMES libinput.h
-    REQUIRED
-)
-
-find_path(LIBUDEV_INCLUDE_DIR
-    NAMES libudev.h
-    REQUIRED
-)
-
-find_path(LIBEVDEV_INCLUDE_DIR
-    NAMES libevdev/libevdev.h
-    PATH_SUFFIXES libevdev-1.0
-    REQUIRED
-)
-
-find_library(LIBINPUT_LIBRARY
-    NAMES input
-    REQUIRED
-)
-
-find_library(LIBUDEV_LIBRARY
-    NAMES udev
-    REQUIRED
-)
-
-find_library(LIBEVDEV_LIBRARY
-    NAMES evdev
-    REQUIRED
-)
-
 pkg_check_modules(XKBCOMMON REQUIRED
     xkbcommon
 )
@@ -89,19 +52,13 @@ pkg_check_modules(WAYLAND REQUIRED
     wayland-client
 )
 
-# Native KWin cursor effect
-if(KDE_KEYCAST_REQUIRE_KWIN_EFFECT)
-    find_package(KWin REQUIRED)
-else()
-    find_package(KWin QUIET)
-endif()
+pkg_check_modules(LIBEVDEV REQUIRED
+    libevdev
+)
 
-if(KWin_FOUND)
-    message(STATUS "KWin development files found: building cursor effect")
-    add_subdirectory(kwin/effects/kde-keycast-cursor)
-else()
-    message(STATUS "KWin development files not found: skipping cursor effect")
-endif()
+# The KWin effect provides the mandatory native input event source.
+find_package(KWin REQUIRED)
+add_subdirectory(kwin/effects/kde-keycast-cursor)
 
 add_executable(kde-keycast
     main.cpp
@@ -112,10 +69,8 @@ add_executable(kde-keycast
 
     src/input/InputEvent.h
     src/input/InputBackend.h
-    src/input/ShowMeTheKeyBackend.h
-    src/input/ShowMeTheKeyBackend.cpp
-    src/input/InputReader.h
-    src/input/InputReader.cpp
+    src/input/KWinInputBackend.h
+    src/input/KWinInputBackend.cpp
 
     src/settings/Settings.h
     src/settings/Settings.cpp
@@ -144,26 +99,6 @@ add_executable(kde-keycast
     src/kwin/MouseEffect.h
     src/kwin/MouseEffect.cpp
 
-    src/permissions/PermissionsDialog.h
-    src/permissions/PermissionsDialog.cpp
-)
-
-add_executable(showmethekey-cli
-    vendor/showmethekey-cli/main.c
-)
-
-
-target_include_directories(showmethekey-cli PRIVATE
-    ${LIBINPUT_INCLUDE_DIR}
-    ${LIBUDEV_INCLUDE_DIR}
-    ${LIBEVDEV_INCLUDE_DIR}
-)
-
-target_link_libraries(showmethekey-cli PRIVATE
-    ${LIBINPUT_LIBRARY}
-    ${LIBUDEV_LIBRARY}
-    ${LIBEVDEV_LIBRARY}
-    Threads::Threads
 )
 
 configure_file(
@@ -176,62 +111,6 @@ configure_file(
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/uninstall-kde-keycast.sh.in
     ${CMAKE_CURRENT_BINARY_DIR}/uninstall-kde-keycast
     @ONLY
-)
-
-set(KDE_KEYCAST_BACKEND_FULL_PATH
-    "${KDE_INSTALL_FULL_LIBEXECDIR}/kde-keycast/showmethekey-cli"
-)
-
-configure_file(
-    ${CMAKE_CURRENT_SOURCE_DIR}/resources/polkit/com.github.hgmarcury.kde-keycast.policy
-    ${CMAKE_CURRENT_BINARY_DIR}/com.github.hgmarcury.kde-keycast.policy
-    @ONLY
-)
-
-configure_file(
-    ${CMAKE_CURRENT_SOURCE_DIR}/packaging/configure-kde-keycast-permissions.sh.in
-    ${CMAKE_CURRENT_BINARY_DIR}/configure-kde-keycast-permissions
-    @ONLY
-)
-
-file(CHMOD
-    ${CMAKE_CURRENT_BINARY_DIR}/configure-kde-keycast-permissions
-    PERMISSIONS
-        OWNER_READ OWNER_WRITE OWNER_EXECUTE
-        GROUP_READ GROUP_WRITE GROUP_EXECUTE
-        WORLD_READ WORLD_EXECUTE
-)
-
-install(
-    PROGRAMS
-        ${CMAKE_CURRENT_BINARY_DIR}/configure-kde-keycast-permissions
-    DESTINATION
-        ${KDE_INSTALL_BINDIR}
-)
-
-configure_file(
-    ${CMAKE_CURRENT_SOURCE_DIR}/packaging/remove-kde-keycast-permissions.sh.in
-    ${CMAKE_CURRENT_BINARY_DIR}/remove-kde-keycast-permissions
-    @ONLY
-)
-
-file(CHMOD
-    ${CMAKE_CURRENT_BINARY_DIR}/remove-kde-keycast-permissions
-    PERMISSIONS
-        OWNER_READ OWNER_WRITE OWNER_EXECUTE
-        GROUP_READ GROUP_WRITE GROUP_EXECUTE
-        WORLD_READ WORLD_EXECUTE
-)
-
-install(
-    PROGRAMS
-        ${CMAKE_CURRENT_BINARY_DIR}/remove-kde-keycast-permissions
-    DESTINATION
-        ${KDE_INSTALL_BINDIR}
-)
-
-target_compile_definitions(kde-keycast PRIVATE
-    KDE_KEYCAST_LIBEXECDIR="${KDE_INSTALL_FULL_LIBEXECDIR}"
 )
 
 target_include_directories(kde-keycast PRIVATE
@@ -274,25 +153,6 @@ install(
         ${CMAKE_CURRENT_BINARY_DIR}/uninstall-kde-keycast
     DESTINATION
         ${CMAKE_INSTALL_BINDIR}
-)
-
-install(
-    TARGETS showmethekey-cli
-    RUNTIME DESTINATION ${KDE_INSTALL_LIBEXECDIR}/kde-keycast
-)
-
-install(
-    FILES
-        ${CMAKE_CURRENT_BINARY_DIR}/com.github.hgmarcury.kde-keycast.policy
-    DESTINATION
-        ${CMAKE_INSTALL_DATAROOTDIR}/polkit-1/actions
-)
-
-install(
-    FILES
-        ${CMAKE_CURRENT_SOURCE_DIR}/resources/polkit/10-com.github.hgmarcury.kde-keycast.rules
-    DESTINATION
-        ${CMAKE_INSTALL_DATAROOTDIR}/kde-keycast/polkit
 )
 
 install(

@@ -126,4 +126,34 @@ bool MouseEffect::setDarkMode(bool dark) {
          process.exitCode() == 0;
 }
 
+
+bool MouseEffect::setVisualEnabled(bool enabled) {
+  const QString kwriteConfig =
+      QStandardPaths::findExecutable(QStringLiteral("kwriteconfig6"));
+
+  if (kwriteConfig.isEmpty())
+    return false;
+
+  QProcess process;
+
+  process.start(kwriteConfig,
+                {QStringLiteral("--file"), QStringLiteral("kwinrc"),
+                 QStringLiteral("--group"),
+                 QStringLiteral("Effect-kde-keycast-cursor"),
+                 QStringLiteral("--key"), QStringLiteral("VisualEnabled"),
+                 QStringLiteral("--type"), QStringLiteral("bool"),
+                 enabled ? QStringLiteral("true") : QStringLiteral("false"),
+                 QStringLiteral("--notify")});
+
+  if (!process.waitForFinished(3000) ||
+      process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
+    return false;
+  }
+
+  if (!isEnabled())
+    return true;
+
+  return callEffect(QStringLiteral("reconfigureEffect"));
+}
+
 } // namespace KDEKeyCast

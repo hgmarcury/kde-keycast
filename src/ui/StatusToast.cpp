@@ -22,24 +22,15 @@ namespace KDEKeyCast {
 
 namespace {
 
-enum class ToastOperation {
-    Installing,
-    Enabling,
-    Uninstalling,
-    Independent
-};
-
 class ToastWidget : public QWidget
 {
 public:
     ToastWidget(
         QWidget *parent,
-        const QString &text,
-        ToastOperation operation
+        const QString &text
     )
         : QWidget(parent)
         , text(text)
-        , operation(operation)
     {
 
         setAttribute(
@@ -74,11 +65,6 @@ public:
                 startPopOut();
             }
         );
-    }
-
-    ToastOperation getOperation() const
-    {
-        return operation;
     }
 
     void setText(
@@ -198,17 +184,22 @@ private:
             font
         );
 
+        constexpr int maxTextWidth = 360;
+        constexpr int horizontalPadding = 24;
+        constexpr int verticalPadding = 16;
+
         const QRect textRect =
             metrics.boundingRect(
+                QRect(0, 0, maxTextWidth, 1000),
+                Qt::TextWordWrap,
                 text
             );
 
         setFixedSize(
-            qMax(
-                24,
-                textRect.width() + 24
-            ),
-            textRect.height() + 16
+            qMax(24, qMin(maxTextWidth, textRect.width()) +
+                         horizontalPadding),
+            qMax(metrics.height(), textRect.height()) +
+                verticalPadding
         );
     }
 
@@ -385,15 +376,14 @@ protected:
         );
 
         p.drawText(
-            rect,
-            Qt::AlignCenter,
+            this->rect().adjusted(12, 8, -12, -8),
+            Qt::AlignCenter | Qt::TextWordWrap,
             text
         );
     }
 
 private:
     QString text;
-    ToastOperation operation;
     QFont font;
     QTimer timer;
     std::function<void()> expirationCallback;
@@ -468,28 +458,9 @@ void repositionToasts(bool animate)
     }
 }
 
-ToastWidget *findOperationToast(
-    ToastOperation operation
-)
-{
-    for (ToastWidget *toast :
-         activeToasts) {
-
-        if (toast->getOperation() ==
-            operation) {
-
-            return toast;
-        }
-    }
-
-    return nullptr;
-}
-
 void showToast(
     QWidget *parent,
     const QString &text,
-    ToastOperation operation =
-        ToastOperation::Independent,
     int duration = 1800,
     int delay = 0,
     int popInDuration = 160,
@@ -502,7 +473,6 @@ void showToast(
             parent,
             [parent,
              text,
-             operation,
              duration,
              popInDuration,
              popInStartScale]() {
@@ -510,7 +480,6 @@ void showToast(
                 showToast(
                     parent,
                     text,
-                    operation,
                     duration,
                     0,
                     popInDuration,
@@ -521,36 +490,10 @@ void showToast(
 
         return;
     }
-    /*
-     * Si ya existe una operación del mismo tipo,
-     * actualizamos ese chip en lugar de crear otro.
-     */
-    if (operation !=
-        ToastOperation::Independent) {
-
-        ToastWidget *existing =
-            findOperationToast(
-                operation
-            );
-
-        if (existing) {
-            existing->setText(text);
-
-            QTimer::singleShot(
-                2500,
-                existing,
-                &QWidget::close
-            );
-
-            return;
-        }
-    }
-
     auto *toast =
         new ToastWidget(
             parent,
-            text,
-            operation
+            text
         );
 
     if (activeToasts.isEmpty()) {
@@ -605,120 +548,6 @@ void showToast(
 
 } // namespace
 
-void StatusToast::showInstalling(QWidget *parent)
-{
-    showToast(
-        parent,
-        QCoreApplication::translate("StatusToast", "Installing KWin integration…"),
-        ToastOperation::Installing,
-        900
-    );
-}
-
-void StatusToast::showEnabling(QWidget *parent)
-{
-    showToast(
-        parent,
-        QCoreApplication::translate("StatusToast", "Enabling KWin integration…"),
-        ToastOperation::Enabling,
-        900
-    );
-}
-
-
-void StatusToast::showDisabling(QWidget *parent)
-{
-    showToast(
-        parent,
-        QCoreApplication::translate("StatusToast", "Disabling KWin integration…"),
-        ToastOperation::Enabling,
-        900
-    );
-}
-
-
-void StatusToast::showUninstalling(QWidget *parent)
-{
-    showToast(
-        parent,
-        QCoreApplication::translate("StatusToast", "Uninstalling KWin integration…"),
-        ToastOperation::Uninstalling,
-        900
-    );
-}
-
-void StatusToast::showInstalled(QWidget *parent)
-{
-    showToast(
-        parent,
-        QCoreApplication::translate("StatusToast", "✓ KWin integration installed"),
-        ToastOperation::Independent,
-        1800,
-        700,
-        200,
-        0.78
-    );
-}
-
-void StatusToast::showEnabled(QWidget *parent)
-{
-    showToast(
-        parent,
-        QCoreApplication::translate("StatusToast", "✓ KWin integration enabled"),
-        ToastOperation::Independent,
-        1800,
-        700,
-        200,
-        0.78
-    );
-}
-
-void StatusToast::showDisabled(QWidget *parent)
-{
-    showToast(
-        parent,
-        QCoreApplication::translate("StatusToast", "✓ KWin integration disabled"),
-        ToastOperation::Independent,
-        1800,
-        700,
-        200,
-        0.78
-    );
-}
-
-void StatusToast::showUninstalled(QWidget *parent)
-{
-    showToast(
-        parent,
-        QCoreApplication::translate("StatusToast", "✓ KWin integration uninstalled"),
-        ToastOperation::Independent,
-        1800,
-        700,
-        200,
-        0.78
-    );
-}
-
-void StatusToast::showFailed(
-    QWidget *parent,
-    const QString &error
-)
-{
-    const QString text =
-        QCoreApplication::translate("StatusToast", "✕ KWin integration failed\n%1")
-        .arg(error);
-
-    showToast(
-        parent,
-        text,
-        ToastOperation::Independent,
-        1800,
-        700,
-        200,
-        0.78
-    );
-}
-
 void StatusToast::showInputError(
     QWidget *parent,
     const QString &error
@@ -728,7 +557,6 @@ void StatusToast::showInputError(
         parent,
         QCoreApplication::translate("StatusToast", "Keyboard and mouse input unavailable\n%1")
         .arg(error),
-        ToastOperation::Independent,
         4000,
         0,
         200,
