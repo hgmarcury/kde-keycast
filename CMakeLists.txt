@@ -65,15 +65,45 @@ add_executable(kde-keycast
     resources.qrc
 
     src/core/VisualEntry.h
+    src/core/VisualEntryManager.h
+    src/core/VisualEntryManager.cpp
     src/core/Shortcuts.h
 
     src/input/InputEvent.h
     src/input/InputBackend.h
     src/input/KWinInputBackend.h
     src/input/KWinInputBackend.cpp
+    src/input/WheelDisplayFormatter.h
+    src/input/WheelDisplayFormatter.cpp
+    src/input/MouseWheelHandler.h
+    src/input/MouseWheelHandler.cpp
 
     src/settings/Settings.h
     src/settings/Settings.cpp
+
+    src/system/SystemState.h
+    src/system/SystemStateMonitor.h
+    src/system/SystemStateMonitor.cpp
+    src/system/SystemStateDisplayUpdater.h
+    src/system/SystemStateDisplayUpdater.cpp
+    src/system/SystemKeyMapper.h
+    src/system/SystemKeyMapper.cpp
+    src/system/SystemKeyDisplayFormatter.h
+    src/system/SystemKeyDisplayFormatter.cpp
+
+    src/desktop/DesktopFileManager.h
+    src/desktop/DesktopFileManager.cpp
+
+    src/keyboard/KeyDisplayFormatter.h
+    src/keyboard/KeyDisplayFormatter.cpp
+    src/keyboard/ModifierKeyHelper.h
+    src/keyboard/ModifierKeyHelper.cpp
+    src/keyboard/ComposeSequence.h
+    src/keyboard/ComposeSequence.cpp
+    src/keyboard/ComposeVisualHandler.h
+    src/keyboard/ComposeVisualHandler.cpp
+    src/keyboard/KeyCombinationHandler.h
+    src/keyboard/KeyCombinationHandler.cpp
 
     src/xkb/XkbKeyboard.h
     src/xkb/XkbManager.h
@@ -85,6 +115,8 @@ add_executable(kde-keycast
 
     src/wayland/WaylandConnection.h
     src/wayland/WaylandConnection.cpp
+    src/wayland/WaylandEventDispatcher.h
+    src/wayland/WaylandEventDispatcher.cpp
     src/wayland/WaylandKeyboard.h
     src/wayland/WaylandKeyboard.cpp
 
@@ -94,7 +126,24 @@ add_executable(kde-keycast
     src/ui/AboutDialog.cpp
     src/ui/ContextMenu.h
     src/ui/ContextMenu.cpp
+    src/ui/StatusToast.h
     src/ui/StatusToast.cpp
+    src/ui/SwitchButton.h
+    src/ui/SwitchButton.cpp
+    src/ui/DisplayDurationControl.h
+    src/ui/DisplayDurationControl.cpp
+    src/ui/WindowGeometryHelper.h
+    src/ui/WindowGeometryHelper.cpp
+    src/ui/StatusIndicatorRenderer.h
+    src/ui/StatusIndicatorRenderer.cpp
+    src/ui/StatusIndicatorProvider.h
+    src/ui/StatusIndicatorProvider.cpp
+    src/ui/KeycapRenderer.h
+    src/ui/KeycapRenderer.cpp
+    src/ui/CloseButtonRenderer.h
+    src/ui/CloseButtonRenderer.cpp
+    src/ui/VisibleEntryBuilder.h
+    src/ui/VisibleEntryBuilder.cpp
 
     src/kwin/MouseEffect.h
     src/kwin/MouseEffect.cpp
