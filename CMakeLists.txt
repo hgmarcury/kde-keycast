@@ -39,8 +39,11 @@ find_package(Qt6 REQUIRED COMPONENTS
     Widgets
     DBus
     Core
+    Qml
     LinguistTools
 )
+
+qt_policy(SET QTP0001 NEW)
 
 find_package(PkgConfig REQUIRED)
 
@@ -59,6 +62,51 @@ pkg_check_modules(LIBEVDEV REQUIRED
 # The KWin effect provides the mandatory native input event source.
 find_package(KWin REQUIRED)
 add_subdirectory(kwin/effects/kde-keycast-cursor)
+
+# QML module used by the KDE Plasma companion applet.
+add_library(kde-keycast-plasmoidplugin SHARED)
+
+qt_add_qml_module(kde-keycast-plasmoidplugin
+    URI org.kde.keycast
+    VERSION 1.0
+    OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/org/kde/keycast"
+    SOURCES
+        src/plasmoid/KeyCastDBusAdapter.h
+        src/plasmoid/KeyCastDBusAdapter.cpp
+)
+
+qt_query_qml_module(kde-keycast-plasmoidplugin
+    PLUGIN_TARGET plasmoid_plugin_target
+    TARGET_PATH plasmoid_target_path
+    QMLDIR plasmoid_qmldir
+    TYPEINFO plasmoid_typeinfo
+)
+
+set_target_properties(${plasmoid_plugin_target} PROPERTIES
+    INSTALL_RPATH "$ORIGIN"
+)
+
+install(
+    TARGETS kde-keycast-plasmoidplugin ${plasmoid_plugin_target}
+    LIBRARY DESTINATION "${QT6_INSTALL_QML}/${plasmoid_target_path}"
+)
+
+install(
+    FILES
+        "${plasmoid_qmldir}"
+        "${plasmoid_typeinfo}"
+    DESTINATION "${QT6_INSTALL_QML}/${plasmoid_target_path}"
+)
+
+target_include_directories(kde-keycast-plasmoidplugin PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/plasmoid
+)
+
+target_link_libraries(kde-keycast-plasmoidplugin PRIVATE
+    Qt6::Core
+    Qt6::DBus
+    Qt6::Qml
+)
 
 add_executable(kde-keycast
     main.cpp
@@ -210,6 +258,13 @@ install(
 )
 
 install(
+    DIRECTORY
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/plasmoid/package/
+    DESTINATION
+        ${CMAKE_INSTALL_DATAROOTDIR}/plasma/plasmoids/com.github.hgmarcury.kde-keycast
+)
+
+install(
     FILES
         ${CMAKE_CURRENT_SOURCE_DIR}/resources/icons/keycast-light.svg
         ${CMAKE_CURRENT_SOURCE_DIR}/resources/icons/keycast-dark.svg
@@ -275,3 +330,57 @@ if(\"\$ENV{DESTDIR}\" STREQUAL \"\")
     endif()
 endif()
 ")
+
+# KDE KeyCast QML environment setup.
+# User-local installations need an additional Qt QML import path.
+set(_kde_keycast_qml_install_code [=[
+if("$ENV{DESTDIR}" STREQUAL "" AND NOT "$ENV{HOME}" STREQUAL "")
+    set(_home "$ENV{HOME}")
+    set(_prefix "${CMAKE_INSTALL_PREFIX}")
+    file(RELATIVE_PATH _prefix_relative "${_home}" "${_prefix}")
+
+    if(NOT IS_ABSOLUTE "${_prefix_relative}"
+       AND NOT "${_prefix_relative}" STREQUAL ".."
+       AND NOT "${_prefix_relative}" MATCHES "^\\.\\./")
+        set(_qml_path "${_prefix}/@QT6_INSTALL_QML@")
+        set(_env_dir "${_home}/.config/plasma-workspace/env")
+        file(MAKE_DIRECTORY "${_env_dir}")
+
+        set(_script_content [==[
+#!/bin/sh
+
+QML_MODULE_PATH="@KDE_KEYCAST_QML_PATH@"
+
+case ":${QML_IMPORT_PATH:-}:" in
+    *":${QML_MODULE_PATH}:"*) ;;
+    *) export QML_IMPORT_PATH="${QML_MODULE_PATH}${QML_IMPORT_PATH:+:${QML_IMPORT_PATH}}" ;;
+esac
+]==])
+
+        string(REPLACE
+            "@KDE_KEYCAST_QML_PATH@"
+            "${_qml_path}"
+            _script_content
+            "${_script_content}"
+        )
+
+        file(WRITE "${_env_dir}/kde-keycast-qml.sh" "${_script_content}")
+        file(CHMOD "${_env_dir}/kde-keycast-qml.sh"
+            PERMISSIONS
+                OWNER_READ OWNER_WRITE OWNER_EXECUTE
+                GROUP_READ GROUP_EXECUTE
+                WORLD_READ WORLD_EXECUTE
+        )
+        message(STATUS "Updated KDE KeyCast QML environment script.")
+    endif()
+endif()
+]=])
+
+string(REPLACE
+    "@QT6_INSTALL_QML@"
+    "${QT6_INSTALL_QML}"
+    _kde_keycast_qml_install_code
+    "${_kde_keycast_qml_install_code}"
+)
+
+install(CODE "${_kde_keycast_qml_install_code}")
