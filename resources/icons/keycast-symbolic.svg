@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+SPDX-FileCopyrightText: 2026 Marc G.
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="24" height="24" viewBox="0 0 24 24">
+    <style type="text/css" id="current-color-scheme">
+        .ColorScheme-Text {
+            color: #31363b;
+        }
+    </style>
+
+    <g class="ColorScheme-Text"
+       fill="none"
+       stroke="currentColor"
+       stroke-linecap="round"
+       stroke-linejoin="round">
+
+        <!-- Lower front bevel of the keycap. -->
+        <path d="M2.5 15.2 V17.7 Q2.5 22 6.8 22 H17.2 Q21.5 22 21.5 17.7 V15.2" stroke-width="1.4"/>
+
+        <!-- Rounded upper surface of the key. -->
+        <rect x="2.5" y="1.5" width="19" height="17.5" rx="4.3"
+              stroke-width="2.0"/>
+    </g>
+
+    <!-- Original KDE KeyCast K and pointer paths. -->
+    <g class="ColorScheme-Text"
+       transform="translate(7.5 3.4) scale(0.25)"
+       fill="currentColor">
+        <g transform="matrix(0.09960797,0,0,0.09960797,-97.055074,-142.73756)">
+            <g transform="translate(144.58526,767.7911)">
+                <path d="m 830.28538,665.70766 85.06264,0.92459 -0.92459,220.97796 198.78767,-220.05336 101.7054,-1e-5 -175.6729,193.24014 69.3446,95.23318 -113.72509,-49.00348 -81.36427,89.68562 1.84919,145.1613 -85.06265,-10e-5 z"/>
+                <path d="m 993.93852,930.14153 244.09278,104.47917 -88.761,36.9837 77.6659,90.6102 -45.3051,42.5313 -74.8921,-93.384 -49.9281,94.3086 z"/>
+            </g>
+        </g>
+    </g>
+</svg>
