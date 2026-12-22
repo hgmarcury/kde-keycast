@@ -79,7 +79,7 @@ KDE KeyCast requires:
 - A C/C++ compiler with C++17 support (the KWin effect uses C++20)
 - Extra CMake Modules (ECM)
 - pkg-config or pkgconf
-- Qt 6: Widgets, DBus, Core, and LinguistTools
+- Qt 6: Widgets, DBus, Core, QML, and LinguistTools
 - KWin development files
 - libxkbcommon
 - Wayland client development files
@@ -134,6 +134,9 @@ sudo apt install \
     pkgconf \
     qt6-base-dev \
     qt6-tools-dev \
+    qt6-tools-dev-tools \
+    qt6-declarative-dev \
+    gettext \
     kwin-dev \
     libxkbcommon-dev \
     libwayland-dev \
