@@ -5,7 +5,7 @@
         "Name": "KDE KeyCast",
         "Description": "Keyboard and mouse visualizer for KDE Plasma",
         "Category": "System Services",
-        "Icon": "input-keyboard",
+        "Icon": "keycast-symbolic",
         "EnabledByDefault": true,
         "Version": "1.3.0",
         "License": "GPL-3.0-or-later"

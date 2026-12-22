@@ -48,6 +48,10 @@ public:
 
     Q_INVOKABLE void refresh();
     Q_INVOKABLE bool setOption(const QString &name, const QVariant &value);
+    Q_INVOKABLE void appletHeartbeat();
+    Q_INVOKABLE void showMainWindow();
+    Q_INVOKABLE void setMainWindowVisible(bool visible);
+    Q_INVOKABLE void quitApplication();
 
 Q_SIGNALS:
     void stateChanged();

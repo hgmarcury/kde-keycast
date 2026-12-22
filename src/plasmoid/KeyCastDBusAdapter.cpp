@@ -61,6 +61,43 @@ QString KeyCastDBusAdapter::lastError() const
     return m_lastError;
 }
 
+void KeyCastDBusAdapter::appletHeartbeat()
+{
+    if (m_connected) {
+        sendCall(QStringLiteral("appletHeartbeat"));
+    }
+}
+
+void KeyCastDBusAdapter::showMainWindow()
+{
+    if (!m_connected) {
+        setLastError(tr("KDE KeyCast is not running."));
+        return;
+    }
+
+    sendCall(QStringLiteral("showMainWindow"));
+}
+
+void KeyCastDBusAdapter::setMainWindowVisible(bool visible)
+{
+    if (!m_connected) {
+        setLastError(tr("KDE KeyCast is not running."));
+        return;
+    }
+
+    sendCall(QStringLiteral("setMainWindowVisible"), visible);
+}
+
+void KeyCastDBusAdapter::quitApplication()
+{
+    if (!m_connected) {
+        setLastError(tr("KDE KeyCast is not running."));
+        return;
+    }
+
+    sendCall(QStringLiteral("quitApplication"));
+}
+
 void KeyCastDBusAdapter::refresh()
 {
     if (!m_connected) {

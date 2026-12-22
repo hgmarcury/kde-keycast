@@ -8,15 +8,29 @@ import org.kde.keycast 1.0
 PlasmoidItem {
     id: root
 
-    Plasmoid.icon: "input-keyboard"
+    Plasmoid.icon: "keycast-symbolic"
     toolTipMainText: "KDE KeyCast"
     toolTipSubText: adapter.connected
-        ? "Keyboard and mouse visualizer"
-        : "KDE KeyCast is not running"
+        ? i18nc("Plasmoid", "Keyboard and mouse visualizer")
+        : i18nc("Plasmoid", "KDE KeyCast is not running")
 
     KeyCastDBusAdapter {
         id: adapter
+
+        onConnectedChanged: {
+            if (connected)
+                appletHeartbeat()
+        }
     }
+
+    Timer {
+        interval: 5000
+        repeat: true
+        running: true
+        onTriggered: adapter.appletHeartbeat()
+    }
+
+    Component.onCompleted: adapter.appletHeartbeat()
 
     compactRepresentation: MouseArea {
         anchors.fill: parent
@@ -32,9 +46,9 @@ PlasmoidItem {
 
     fullRepresentation: Item {
         Layout.preferredWidth: 320
-        Layout.preferredHeight: 490
+        Layout.preferredHeight: 560
         Layout.minimumWidth: 320
-        Layout.minimumHeight: 490
+        Layout.minimumHeight: 560
 
         ColumnLayout {
             anchors.fill: parent
@@ -48,7 +62,7 @@ PlasmoidItem {
             }
 
             PlasmaComponents.Label {
-                text: adapter.connected ? "Connected" : "Application unavailable"
+                text: adapter.connected ? i18nc("Plasmoid", "Connected") : i18nc("Plasmoid", "Application unavailable")
                 opacity: 0.7
             }
 
@@ -60,7 +74,21 @@ PlasmoidItem {
             }
 
             PlasmaComponents.Switch {
-                text: "Compact mode"
+                id: mainWindowSwitch
+                text: i18nc("Plasmoid", "Show main window")
+                enabled: adapter.connected
+                Layout.fillWidth: true
+                onToggled: adapter.setMainWindowVisible(checked)
+
+                Binding {
+                    target: mainWindowSwitch
+                    property: "checked"
+                    value: adapter.state.mainWindowVisible ?? false
+                }
+            }
+
+            PlasmaComponents.Switch {
+                text: i18nc("ContextMenu", "Compact mode")
                 checked: adapter.state.compactMode ?? false
                 enabled: adapter.connected
                 Layout.fillWidth: true
@@ -68,47 +96,7 @@ PlasmoidItem {
             }
 
             PlasmaComponents.Switch {
-                text: "Always on top"
-                checked: adapter.state.alwaysOnTop ?? true
-                enabled: adapter.connected
-                Layout.fillWidth: true
-                onToggled: adapter.setOption("alwaysOnTop", checked)
-            }
-
-            PlasmaComponents.Switch {
-                text: "Pause input"
-                checked: adapter.state.pauseInput ?? false
-                enabled: adapter.connected
-                Layout.fillWidth: true
-                onToggled: adapter.setOption("pauseInput", checked)
-            }
-
-            PlasmaComponents.Switch {
-                text: "Only shortcuts"
-                checked: adapter.state.onlyShortcuts ?? false
-                enabled: adapter.connected
-                Layout.fillWidth: true
-                onToggled: adapter.setOption("onlyShortcuts", checked)
-            }
-
-            PlasmaComponents.Switch {
-                text: "Click-through"
-                checked: adapter.state.clickThrough ?? false
-                enabled: adapter.connected
-                Layout.fillWidth: true
-                onToggled: adapter.setOption("clickThrough", checked)
-            }
-
-            PlasmaComponents.Switch {
-                text: "Hide keys"
-                checked: adapter.state.hideKeys ?? false
-                enabled: adapter.connected
-                Layout.fillWidth: true
-                onToggled: adapter.setOption("hideKeys", checked)
-            }
-
-            PlasmaComponents.Switch {
-                text: "Light mode"
+                text: i18nc("ContextMenu", "Light mode")
                 checked: adapter.state.lightMode ?? false
                 enabled: adapter.connected
                 Layout.fillWidth: true
@@ -116,16 +104,57 @@ PlasmoidItem {
             }
 
             PlasmaComponents.Switch {
-                text: "Mouse effect"
+                text: i18nc("ContextMenu", "Show mouse")
+                visible: adapter.state.mouseEffectSupported ?? false
                 checked: adapter.state.mouseEffectEnabled ?? false
-                enabled: adapter.connected && (adapter.state.mouseEffectSupported ?? false)
+                enabled: adapter.connected
                 Layout.fillWidth: true
                 onToggled: adapter.setOption("mouseEffectEnabled", checked)
             }
 
+            PlasmaComponents.Switch {
+                text: i18nc("ContextMenu", "Hide keys")
+                checked: adapter.state.hideKeys ?? false
+                enabled: adapter.connected
+                Layout.fillWidth: true
+                onToggled: adapter.setOption("hideKeys", checked)
+            }
+
+            PlasmaComponents.Switch {
+                text: i18nc("ContextMenu", "Only shortcuts")
+                checked: adapter.state.onlyShortcuts ?? false
+                enabled: adapter.connected
+                Layout.fillWidth: true
+                onToggled: adapter.setOption("onlyShortcuts", checked)
+            }
+
+            PlasmaComponents.Switch {
+                text: i18nc("ContextMenu", "Pause input")
+                checked: adapter.state.pauseInput ?? false
+                enabled: adapter.connected
+                Layout.fillWidth: true
+                onToggled: adapter.setOption("pauseInput", checked)
+            }
+
+            PlasmaComponents.Switch {
+                text: i18nc("ContextMenu", "Click-through")
+                checked: adapter.state.clickThrough ?? false
+                enabled: adapter.connected
+                Layout.fillWidth: true
+                onToggled: adapter.setOption("clickThrough", checked)
+            }
+
+            PlasmaComponents.Switch {
+                text: i18nc("ContextMenu", "Always on top")
+                checked: adapter.state.alwaysOnTop ?? true
+                enabled: adapter.connected
+                Layout.fillWidth: true
+                onToggled: adapter.setOption("alwaysOnTop", checked)
+            }
+
             PlasmaComponents.Label {
-                text: "Display duration: " +
-                      (durationSlider.value / 1000).toFixed(1) + " s"
+                text: i18nc("Plasmoid", "Display duration: %1 s",
+                      (durationSlider.value / 1000).toFixed(1))
             }
 
             PlasmaComponents.Slider {
@@ -141,6 +170,14 @@ PlasmoidItem {
 
             Item {
                 Layout.fillHeight: true
+            }
+
+            PlasmaComponents.Button {
+                text: i18nc("Plasmoid", "Quit KDE KeyCast")
+                icon.name: "application-exit"
+                enabled: adapter.connected
+                Layout.fillWidth: true
+                onClicked: adapter.quitApplication()
             }
         }
     }

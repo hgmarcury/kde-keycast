@@ -41,6 +41,8 @@
 #include <QPainterPath>
 #include <QProcess>
 #include <QRegularExpression>
+#include <QHideEvent>
+#include <QShowEvent>
 #include <QSaveFile>
 #include <QSet>
 #include <QSlider>
@@ -478,11 +480,34 @@ public slots:
     notifyStateChanged();
   }
 
+  Q_SCRIPTABLE void appletHeartbeat() {
+    lastAppletHeartbeatMs = QDateTime::currentMSecsSinceEpoch();
+  }
+
+  Q_SCRIPTABLE void showMainWindow() {
+    setMainWindowVisible(true);
+  }
+
+  Q_SCRIPTABLE void setMainWindowVisible(bool visible) {
+    if (visible) {
+      show();
+      raise();
+      activateWindow();
+    } else {
+      hide();
+    }
+  }
+
+  Q_SCRIPTABLE void quitApplication() {
+    QApplication::quit();
+  }
+
   Q_SCRIPTABLE QVariantMap getState() const {
     const bool mouseEffectSupported =
         KDEKeyCast::MouseEffect::isSupported();
 
     return {
+        {QStringLiteral("mainWindowVisible"), isVisible()},
         {QStringLiteral("compactMode"), compactMode},
         {QStringLiteral("lightMode"), lightMode},
         {QStringLiteral("hideKeys"), hideKeys},
@@ -526,7 +551,11 @@ protected:
     if (event->button() == Qt::LeftButton) {
 
       if (closeButtonHitRect().contains(event->pos())) {
-        hide();
+        if (isAppletAvailable()) {
+          hide();
+        } else {
+          QApplication::quit();
+        }
         event->accept();
         return;
       }
@@ -866,7 +895,24 @@ protected:
 
   void contextMenuEvent(QContextMenuEvent *event) override;
 
+  void showEvent(QShowEvent *event) override {
+    QWidget::showEvent(event);
+    notifyStateChanged();
+  }
+
+  void hideEvent(QHideEvent *event) override {
+    QWidget::hideEvent(event);
+    notifyStateChanged();
+  }
+
 private:
+  bool isAppletAvailable() const {
+    constexpr qint64 heartbeatTimeoutMs = 15000;
+    return lastAppletHeartbeatMs > 0 &&
+           QDateTime::currentMSecsSinceEpoch() - lastAppletHeartbeatMs <
+               heartbeatTimeoutMs;
+  }
+
   void notifyStateChanged() {
     Q_EMIT stateChanged(getState());
   }
@@ -1631,6 +1677,8 @@ private:
   QTimer timer;
 
   QVector<VisualEntry> visualQueue;
+
+  qint64 lastAppletHeartbeatMs = 0;
 
   bool combinationActive = false;
   QStringList currentCombination;
