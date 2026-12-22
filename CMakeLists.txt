@@ -23,10 +23,6 @@ set(KDE_KEYCAST_KWIN_SCRIPT_INSTALL_DIR
     "${KDE_INSTALL_DATADIR}/kwin/scripts"
 )
 
-set(KDE_KEYCAST_KWIN_EFFECT_DIR
-    "${KDE_INSTALL_FULL_PLUGINDIR}/kwin/effects/plugins"
-)
-
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -43,7 +39,45 @@ find_package(Qt6 REQUIRED COMPONENTS
     LinguistTools
 )
 
+# Keep native KDE plugin paths for system packages. For user-local installs,
+# place KWin effects under the selected prefix using Qt's platform layout.
+if(DEFINED ENV{HOME} AND NOT "$ENV{HOME}" STREQUAL "")
+    file(RELATIVE_PATH _kde_keycast_prefix_from_home
+        "$ENV{HOME}" "${CMAKE_INSTALL_PREFIX}"
+    )
+endif()
+
+if(DEFINED _kde_keycast_prefix_from_home
+   AND NOT IS_ABSOLUTE "${_kde_keycast_prefix_from_home}"
+   AND NOT "${_kde_keycast_prefix_from_home}" STREQUAL ".."
+   AND NOT "${_kde_keycast_prefix_from_home}" MATCHES "^\\.\\./")
+    if(IS_ABSOLUTE "${QT6_INSTALL_PLUGINS}")
+        file(RELATIVE_PATH KDE_KEYCAST_QT_PLUGINS_RELATIVE
+            "${QT6_INSTALL_PREFIX}" "${QT6_INSTALL_PLUGINS}"
+        )
+    else()
+        set(KDE_KEYCAST_QT_PLUGINS_RELATIVE "${QT6_INSTALL_PLUGINS}")
+    endif()
+
+    set(KDE_INSTALL_PLUGINDIR "${KDE_KEYCAST_QT_PLUGINS_RELATIVE}")
+    set(KDE_KEYCAST_KWIN_EFFECT_DIR
+        "${CMAKE_INSTALL_PREFIX}/${KDE_KEYCAST_QT_PLUGINS_RELATIVE}/kwin/effects/plugins"
+    )
+else()
+    set(KDE_KEYCAST_KWIN_EFFECT_DIR
+        "${KDE_INSTALL_FULL_PLUGINDIR}/kwin/effects/plugins"
+    )
+endif()
+
 qt_policy(SET QTP0001 NEW)
+
+find_program(KDE_KEYCAST_LCONVERT_EXECUTABLE NAMES lconvert)
+find_program(KDE_KEYCAST_MSGFMT_EXECUTABLE NAMES msgfmt)
+
+if(NOT KDE_KEYCAST_LCONVERT_EXECUTABLE OR
+   NOT KDE_KEYCAST_MSGFMT_EXECUTABLE)
+    message(FATAL_ERROR "lconvert and msgfmt are required to build the Plasma applet translations.")
+endif()
 
 find_package(PkgConfig REQUIRED)
 
@@ -264,10 +298,56 @@ install(
         ${CMAKE_INSTALL_DATAROOTDIR}/plasma/plasmoids/com.github.hgmarcury.kde-keycast
 )
 
+# Build the Plasma applet catalog from the shared Qt Linguist source.
+set(KDE_KEYCAST_PLASMOID_LOCALE_DIR
+    "${CMAKE_CURRENT_BINARY_DIR}/plasmoid/contents/locale/es/LC_MESSAGES"
+)
+set(KDE_KEYCAST_PLASMOID_PO
+    "${CMAKE_CURRENT_BINARY_DIR}/plasmoid/kde-keycast_es.po"
+)
+set(KDE_KEYCAST_PLASMOID_MO
+    "${KDE_KEYCAST_PLASMOID_LOCALE_DIR}/plasma_applet_com.github.hgmarcury.kde-keycast.mo"
+)
+
+add_custom_command(
+    OUTPUT "${KDE_KEYCAST_PLASMOID_MO}"
+    COMMAND "${CMAKE_COMMAND}" -E make_directory
+        "${KDE_KEYCAST_PLASMOID_LOCALE_DIR}"
+    COMMAND "${KDE_KEYCAST_LCONVERT_EXECUTABLE}"
+        -i "${CMAKE_CURRENT_SOURCE_DIR}/translations/kde-keycast_es.ts"
+        -of po
+        -o "${KDE_KEYCAST_PLASMOID_PO}"
+    COMMAND sed -i -E
+        [=[s/^msgctxt "([^"]+)[|]"/msgctxt "\1"/]=]
+        "${KDE_KEYCAST_PLASMOID_PO}"
+    COMMAND "${KDE_KEYCAST_MSGFMT_EXECUTABLE}"
+        --check-format
+        -o "${KDE_KEYCAST_PLASMOID_MO}"
+        "${KDE_KEYCAST_PLASMOID_PO}"
+    DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/translations/kde-keycast_es.ts"
+    VERBATIM
+)
+
+add_custom_target(kde-keycast-plasmoid-translations ALL
+    DEPENDS "${KDE_KEYCAST_PLASMOID_MO}"
+)
+
+add_dependencies(kde-keycast-plasmoidplugin
+    kde-keycast-plasmoid-translations
+)
+
+install(
+    FILES "${KDE_KEYCAST_PLASMOID_MO}"
+    DESTINATION
+        "${CMAKE_INSTALL_DATAROOTDIR}/plasma/plasmoids/com.github.hgmarcury.kde-keycast/contents/locale/es/LC_MESSAGES"
+)
+
 install(
     FILES
         ${CMAKE_CURRENT_SOURCE_DIR}/resources/icons/keycast-light.svg
         ${CMAKE_CURRENT_SOURCE_DIR}/resources/icons/keycast-dark.svg
+        ${CMAKE_CURRENT_SOURCE_DIR}/resources/icons/keycast-symbolic.svg
     DESTINATION
         ${CMAKE_INSTALL_DATAROOTDIR}/icons/hicolor/scalable/apps
 )
@@ -350,10 +430,16 @@ if("$ENV{DESTDIR}" STREQUAL "" AND NOT "$ENV{HOME}" STREQUAL "")
 #!/bin/sh
 
 QML_MODULE_PATH="@KDE_KEYCAST_QML_PATH@"
+QT_PLUGIN_MODULE_PATH="@KDE_KEYCAST_QT_PLUGIN_PATH@"
 
 case ":${QML_IMPORT_PATH:-}:" in
     *":${QML_MODULE_PATH}:"*) ;;
     *) export QML_IMPORT_PATH="${QML_MODULE_PATH}${QML_IMPORT_PATH:+:${QML_IMPORT_PATH}}" ;;
+esac
+
+case ":${QT_PLUGIN_PATH:-}:" in
+    *":${QT_PLUGIN_MODULE_PATH}:"*) ;;
+    *) export QT_PLUGIN_PATH="${QT_PLUGIN_MODULE_PATH}${QT_PLUGIN_PATH:+:${QT_PLUGIN_PATH}}" ;;
 esac
 ]==])
 
@@ -379,6 +465,13 @@ endif()
 string(REPLACE
     "@QT6_INSTALL_QML@"
     "${QT6_INSTALL_QML}"
+    _kde_keycast_qml_install_code
+    "${_kde_keycast_qml_install_code}"
+)
+
+string(REPLACE
+    "@KDE_KEYCAST_QT_PLUGIN_PATH@"
+    "${CMAKE_INSTALL_PREFIX}/${KDE_KEYCAST_QT_PLUGINS_RELATIVE}"
     _kde_keycast_qml_install_code
     "${_kde_keycast_qml_install_code}"
 )
