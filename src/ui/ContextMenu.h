@@ -45,6 +45,11 @@ public:
     std::function<void(QMenu &)> addDisplayDuration;
   };
 
+  static QMenu *create(
+      QWidget *parent,
+      std::function<ContextMenuState()> stateProvider,
+      const Actions &actions);
+
   static void exec(QWidget *parent, const QPoint &globalPos,
                    const ContextMenuState &state, const Actions &actions);
 };
