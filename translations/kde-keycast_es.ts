@@ -222,4 +222,35 @@
             <translation>No se pudo conectar con la fuente de eventos de entrada de KWin.</translation>
         </message>
     </context>
+    <context>
+        <name>Plasmoid</name>
+        <message>
+            <source>Keyboard and mouse visualizer</source>
+            <translation>Visualizador de teclado y ratón</translation>
+        </message>
+        <message>
+            <source>KDE KeyCast is not running</source>
+            <translation>KDE KeyCast no está en ejecución</translation>
+        </message>
+        <message>
+            <source>Connected</source>
+            <translation>Conectado</translation>
+        </message>
+        <message>
+            <source>Application unavailable</source>
+            <translation>Aplicación no disponible</translation>
+        </message>
+        <message>
+            <source>Show main window</source>
+            <translation>Mostrar ventana principal</translation>
+        </message>
+        <message>
+            <source>Display duration: %1 s</source>
+            <translation>Duración de visualización: %1 s</translation>
+        </message>
+        <message>
+            <source>Quit KDE KeyCast</source>
+            <translation>Salir de KDE KeyCast</translation>
+        </message>
+    </context>
 </TS>

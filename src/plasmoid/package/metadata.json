@@ -1,0 +1,17 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Id": "com.github.hgmarcury.kde-keycast",
+        "Name": "KDE KeyCast",
+        "Description": "Keyboard and mouse visualizer for KDE Plasma",
+        "Category": "System Services",
+        "Icon": "keycast-symbolic",
+        "EnabledByDefault": true,
+        "Version": "1.3.0",
+        "License": "GPL-3.0-or-later"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-DBusActivationService": "org.kde.KDEKeyCast",
+    "X-Plasma-MainScript": "ui/main.qml",
+    "X-Plasma-NotificationAreaCategory": "ApplicationStatus"
+}

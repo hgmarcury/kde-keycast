@@ -23,6 +23,7 @@
 #include <QColor>
 #include <QContextMenuEvent>
 #include <QCoreApplication>
+#include <QCursor>
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDateTime>
@@ -35,20 +36,24 @@
 #include <QIcon>
 #include <QLocale>
 #include <QMenu>
-#include <QWidgetAction>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <QProcess>
 #include <QRegularExpression>
+#include <QHideEvent>
+#include <QShowEvent>
 #include <QSaveFile>
 #include <QSet>
 #include <QSlider>
 #include <QStandardPaths>
+#include <QDBusConnectionInterface>
 #include <QTimer>
 #include <QTranslator>
 #include <QVector>
+#include <QVariantMap>
 #include <QWidget>
+#include <QWidgetAction>
 #include <QWindow>
 #include <QtDBus/QtDBus>
 
@@ -57,35 +62,35 @@
 // ============================================================================
 #include "src/core/VisualEntry.h"
 #include "src/core/VisualEntryManager.h"
+#include "src/desktop/DesktopFileManager.h"
 #include "src/input/InputEvent.h"
 #include "src/input/KWinInputBackend.h"
-#include "src/input/WheelDisplayFormatter.h"
 #include "src/input/MouseWheelHandler.h"
-#include "src/kwin/MouseEffect.h"
-#include "src/mouse/WaylandPointer.h"
-#include "src/settings/Settings.h"
-#include "src/system/SystemState.h"
-#include "src/system/SystemStateMonitor.h"
-#include "src/system/SystemStateDisplayUpdater.h"
-#include "src/system/SystemKeyMapper.h"
-#include "src/system/SystemKeyDisplayFormatter.h"
-#include "src/desktop/DesktopFileManager.h"
-#include "src/keyboard/KeyDisplayFormatter.h"
-#include "src/keyboard/ModifierKeyHelper.h"
+#include "src/input/WheelDisplayFormatter.h"
 #include "src/keyboard/ComposeSequence.h"
 #include "src/keyboard/ComposeVisualHandler.h"
 #include "src/keyboard/KeyCombinationHandler.h"
+#include "src/keyboard/KeyDisplayFormatter.h"
+#include "src/keyboard/ModifierKeyHelper.h"
+#include "src/kwin/MouseEffect.h"
+#include "src/mouse/WaylandPointer.h"
+#include "src/settings/Settings.h"
+#include "src/system/SystemKeyDisplayFormatter.h"
+#include "src/system/SystemKeyMapper.h"
+#include "src/system/SystemState.h"
+#include "src/system/SystemStateDisplayUpdater.h"
+#include "src/system/SystemStateMonitor.h"
 #include "src/ui/AboutDialog.h"
-#include "src/ui/ContextMenu.h"
-#include "src/ui/ShortcutHelpDialog.h"
-#include "src/ui/StatusToast.h"
-#include "src/ui/StatusIndicatorRenderer.h"
-#include "src/ui/StatusIndicatorProvider.h"
-#include "src/ui/KeycapRenderer.h"
 #include "src/ui/CloseButtonRenderer.h"
-#include "src/ui/VisibleEntryBuilder.h"
-#include "src/ui/SwitchButton.h"
+#include "src/ui/ContextMenu.h"
 #include "src/ui/DisplayDurationControl.h"
+#include "src/ui/KeycapRenderer.h"
+#include "src/ui/ShortcutHelpDialog.h"
+#include "src/ui/StatusIndicatorProvider.h"
+#include "src/ui/StatusIndicatorRenderer.h"
+#include "src/ui/StatusToast.h"
+#include "src/ui/SwitchButton.h"
+#include "src/ui/VisibleEntryBuilder.h"
 #include "src/ui/WindowGeometryHelper.h"
 #include "src/wayland/WaylandConnection.h"
 #include "src/wayland/WaylandEventDispatcher.h"
@@ -124,16 +129,13 @@ public:
     onlyShortcuts = settings.onlyShortcuts();
 
     if (KDEKeyCast::MouseEffect::isSupported()) {
-      const bool themeSynced =
-          KDEKeyCast::MouseEffect::setDarkMode(!lightMode);
+      const bool themeSynced = KDEKeyCast::MouseEffect::setDarkMode(!lightMode);
 
-      const bool visibilitySynced =
-          KDEKeyCast::MouseEffect::setVisualEnabled(
-              settings.mouseEffectEnabled());
+      const bool visibilitySynced = KDEKeyCast::MouseEffect::setVisualEnabled(
+          settings.mouseEffectEnabled());
 
       const bool effectEnabled =
-          themeSynced && visibilitySynced &&
-          KDEKeyCast::MouseEffect::enable();
+          themeSynced && visibilitySynced && KDEKeyCast::MouseEffect::enable();
 
       if (!effectEnabled) {
         qWarning() << "KDE KeyCast: could not initialize mouse effect";
@@ -150,7 +152,8 @@ public:
     }
 
     if (!dbus.registerObject(QStringLiteral("/KDEKeyCast"), this,
-                             QDBusConnection::ExportScriptableSlots)) {
+                             QDBusConnection::ExportScriptableSlots |
+                                 QDBusConnection::ExportScriptableSignals)) {
 
       qWarning() << "KDE KeyCast: no se pudo registrar el objeto D-Bus";
     }
@@ -204,9 +207,7 @@ public:
        */
       pressedModifiers.clear();
       KDEKeyCast::KeyCombinationHandler::reset(
-          combinationActive,
-          currentCombination,
-          currentCombinationKey);
+          combinationActive, currentCombination, currentCombinationKey);
 
       qDebug() << "KDE KeyCast: XKB keymap actualizado desde Wayland";
     });
@@ -225,37 +226,37 @@ public:
     setupWaylandKeyboard();
 
     const KDEKeyCast::InputBackend::EventHandler inputEventHandler =
-       [this](const KDEKeyCast::InputEvent &event) {
-         if (event.isKeyboard()) {
-           handleKeyboardInputEvent(event);
-           return;
-         }
+        [this](const KDEKeyCast::InputEvent &event) {
+          if (event.isKeyboard()) {
+            handleKeyboardInputEvent(event);
+            return;
+          }
 
-         if (event.isMouse()) {
+          if (event.isMouse()) {
 
-           if (event.isWheel()) {
-             addMouseWheel(event.keyName, event.wheelDelta);
-             return;
-           }
+            if (event.isWheel()) {
+              addMouseWheel(event.keyName, event.wheelDelta);
+              return;
+            }
 
-           if (event.action == KDEKeyCast::InputAction::Pressed &&
-               !event.keyName.isEmpty()) {
-             addMouseButton(event.keyName);
-           }
-         }
-       };
+            if (event.action == KDEKeyCast::InputAction::Pressed &&
+                !event.keyName.isEmpty()) {
+              addMouseButton(event.keyName);
+            }
+          }
+        };
 
-  const bool kwinInputStarted =
-      kwinInputBackend.start(inputEventHandler);
+    const bool kwinInputStarted = kwinInputBackend.start(inputEventHandler);
 
-  if (kwinInputStarted) {
-    qInfo() << "KDE KeyCast: usando backend nativo de KWin";
-    waylandPointer.stop();
-  } else {
-    qCritical() << "KDE KeyCast: no se pudo iniciar el backend nativo de KWin";
-  }
+    if (kwinInputStarted) {
+      qInfo() << "KDE KeyCast: usando backend nativo de KWin";
+      waylandPointer.stop();
+    } else {
+      qCritical()
+          << "KDE KeyCast: no se pudo iniciar el backend nativo de KWin";
+    }
 
-  timer.setInterval(16);
+    timer.setInterval(16);
 
     connect(&timer, &QTimer::timeout, this, [this] {
       trimVisualQueue();
@@ -284,12 +285,9 @@ public:
     if (!kwinInputStarted) {
       QTimer::singleShot(0, this, [this] {
         KDEKeyCast::StatusToast::showInputError(
-            this,
-            QCoreApplication::translate(
-                "StatusToast",
-                "Could not connect to the KWin input event source."
-            )
-        );
+            this, QCoreApplication::translate(
+                      "StatusToast",
+                      "Could not connect to the KWin input event source."));
       });
     }
   }
@@ -320,11 +318,215 @@ public:
 
     waylandKeyboard.stop();
   }
+Q_SIGNALS:
+  Q_SCRIPTABLE void stateChanged(const QVariantMap &state);
+
 public slots:
 
   Q_SCRIPTABLE bool isAlwaysOnTop() const { return alwaysOnTop; }
 
+  Q_SCRIPTABLE void setAlwaysOnTop(bool enabled) {
+    if (alwaysOnTop == enabled) {
+      return;
+    }
+
+    QDBusMessage message = QDBusMessage::createMethodCall(
+        QStringLiteral("org.kde.kglobalaccel"),
+        QStringLiteral("/component/kwin"),
+        QStringLiteral("org.kde.kglobalaccel.Component"),
+        QStringLiteral("invokeShortcut"));
+
+    message << QStringLiteral("kde-keycast-toggle-keep-above");
+
+    const QDBusMessage reply = QDBusConnection::sessionBus().call(message);
+
+    if (reply.type() == QDBusMessage::ErrorMessage) {
+      qWarning() << "KDE KeyCast: could not invoke keep-above shortcut:"
+                 << reply.errorMessage();
+    }
+  }
+
+  Q_SCRIPTABLE void setPauseInput(bool enabled) {
+    if (pauseInput == enabled) {
+      return;
+    }
+
+    pauseInput = enabled;
+
+    qDebug() << "KDE KeyCast: pause input =" << pauseInput;
+
+    update();
+    notifyStateChanged();
+  }
+
+  Q_SCRIPTABLE void setOnlyShortcuts(bool enabled) {
+    if (onlyShortcuts == enabled) {
+      return;
+    }
+
+    onlyShortcuts = enabled;
+
+    /*
+     * Al activar el modo eliminamos inmediatamente
+     * las entradas individuales que ya estén visibles.
+     *
+     * Las combinaciones se conservan.
+     */
+    if (onlyShortcuts) {
+      KDEKeyCast::VisualEntryManager::removeIndividualEntries(visualQueue);
+    }
+
+    settings.setOnlyShortcuts(onlyShortcuts);
+    update();
+    notifyStateChanged();
+  }
+
+  Q_SCRIPTABLE void setClickThrough(bool enabled) {
+    if (clickThrough == enabled) {
+      return;
+    }
+
+    clickThrough = enabled;
+
+    if (windowHandle()) {
+      windowHandle()->setFlag(Qt::WindowTransparentForInput, clickThrough);
+    }
+
+    qDebug() << "KDE KeyCast: click-through =" << clickThrough;
+
+    update();
+    notifyStateChanged();
+  }
+
+  Q_SCRIPTABLE void setDisplayDurationMs(qint64 value) {
+    const qint64 boundedValue =
+        value < 500 ? 500 : (value > 5000 ? 5000 : value);
+
+    if (displayDurationMs == boundedValue) {
+      return;
+    }
+
+    displayDurationMs = boundedValue;
+    settings.setDisplayDurationMs(displayDurationMs);
+    notifyStateChanged();
+  }
+
+  Q_SCRIPTABLE bool setMouseEffectEnabled(bool enabled) {
+    if (!KDEKeyCast::MouseEffect::isSupported()) {
+      return false;
+    }
+
+    if (settings.mouseEffectEnabled() == enabled) {
+      return true;
+    }
+
+    const bool success =
+        KDEKeyCast::MouseEffect::isEnabled() &&
+        KDEKeyCast::MouseEffect::setVisualEnabled(enabled);
+
+    if (!success) {
+      qWarning() << "KDE KeyCast: could not change mouse visibility";
+      return false;
+    }
+
+    settings.setMouseEffectEnabled(enabled);
+    notifyStateChanged();
+    return true;
+  }
+
+  Q_SCRIPTABLE void setHideKeys(bool enabled) {
+    if (hideKeys == enabled) {
+      return;
+    }
+
+    hideKeys = enabled;
+
+    qDebug() << "KDE KeyCast: hide keys =" << hideKeys;
+
+    update();
+    notifyStateChanged();
+  }
+
+  Q_SCRIPTABLE void setLightMode(bool enabled) {
+    if (lightMode == enabled) {
+      return;
+    }
+
+    lightMode = enabled;
+
+    if (KDEKeyCast::MouseEffect::isEnabled()) {
+      KDEKeyCast::MouseEffect::setDarkMode(!lightMode);
+    }
+
+    qDebug() << "KDE KeyCast: light mode =" << lightMode;
+
+    updateApplicationIcon();
+    update();
+    notifyStateChanged();
+  }
+
+  Q_SCRIPTABLE void setCompactMode(bool enabled) {
+    if (compactMode == enabled) {
+      return;
+    }
+
+    compactMode = enabled;
+    KDEKeyCast::WindowGeometryHelper::applyCompactMode(*this, compactMode);
+
+    qDebug() << "KDE KeyCast: compact mode =" << compactMode
+             << "width =" << (compactMode ? 300 : 400);
+
+    update();
+    notifyStateChanged();
+  }
+
+  Q_SCRIPTABLE void appletHeartbeat() {
+    lastAppletHeartbeatMs = QDateTime::currentMSecsSinceEpoch();
+  }
+
+  Q_SCRIPTABLE void showMainWindow() {
+    setMainWindowVisible(true);
+  }
+
+  Q_SCRIPTABLE void setMainWindowVisible(bool visible) {
+    if (visible) {
+      show();
+      raise();
+      activateWindow();
+    } else {
+      hide();
+    }
+  }
+
+  Q_SCRIPTABLE void quitApplication() {
+    QApplication::quit();
+  }
+
+  Q_SCRIPTABLE QVariantMap getState() const {
+    const bool mouseEffectSupported =
+        KDEKeyCast::MouseEffect::isSupported();
+
+    return {
+        {QStringLiteral("mainWindowVisible"), isVisible()},
+        {QStringLiteral("compactMode"), compactMode},
+        {QStringLiteral("lightMode"), lightMode},
+        {QStringLiteral("hideKeys"), hideKeys},
+        {QStringLiteral("onlyShortcuts"), onlyShortcuts},
+        {QStringLiteral("alwaysOnTop"), alwaysOnTop},
+        {QStringLiteral("pauseInput"), pauseInput},
+        {QStringLiteral("clickThrough"), clickThrough},
+        {QStringLiteral("displayDurationMs"), displayDurationMs},
+        {QStringLiteral("mouseEffectSupported"), mouseEffectSupported},
+        {QStringLiteral("mouseEffectEnabled"),
+         mouseEffectSupported && settings.mouseEffectEnabled()}
+    };
+  }
+
   Q_SCRIPTABLE void setKeepAboveState(bool state) {
+    if (alwaysOnTop == state) {
+      return;
+    }
+
     qDebug() << "KDE KeyCast: setKeepAboveState recibido =" << state;
 
     alwaysOnTop = state;
@@ -334,6 +536,7 @@ public slots:
     qDebug() << "KDE KeyCast: keepAbove =" << alwaysOnTop;
 
     update();
+    notifyStateChanged();
   }
 
   QRect closeButtonHitRect() const { return QRect(width() - 30, 3, 24, 24); }
@@ -348,7 +551,11 @@ protected:
     if (event->button() == Qt::LeftButton) {
 
       if (closeButtonHitRect().contains(event->pos())) {
-        QApplication::quit();
+        if (isAppletAvailable()) {
+          hide();
+        } else {
+          QApplication::quit();
+        }
         event->accept();
         return;
       }
@@ -407,13 +614,12 @@ protected:
 
     const auto buildResult = KDEKeyCast::VisibleEntryBuilder::build(
         visualQueue, width(), compactMode, mainFont, minimumBoxWidth, spacing,
-        sideMargin,
-        [this](int linuxCode, const QString &primary) {
-            return xkbSecondaryLegends(linuxCode, primary);
+        sideMargin, [this](int linuxCode, const QString &primary) {
+          return xkbSecondaryLegends(linuxCode, primary);
         });
 
     if (buildResult.entries.isEmpty())
-        return;
+      return;
 
     int x = (width() - buildResult.usedWidth) / 2;
 
@@ -566,9 +772,9 @@ protected:
           QRectF componentRect(componentX, top, componentWidths.at(i),
                                boxHeight);
 
-          KDEKeyCast::KeycapRenderer::paint(
-              p, componentRect, components.at(i), componentLegends.at(i),
-              true, lightMode, lift, mainFont);
+          KDEKeyCast::KeycapRenderer::paint(p, componentRect, components.at(i),
+                                            componentLegends.at(i), true,
+                                            lightMode, lift, mainFont);
 
           componentX += componentWidths.at(i);
 
@@ -600,9 +806,8 @@ protected:
 
         QRectF r(x, top, draw.width, boxHeight);
 
-        KDEKeyCast::KeycapRenderer::paint(
-            p, r, draw.primary, draw.secondary, false, lightMode, lift,
-            mainFont);
+        KDEKeyCast::KeycapRenderer::paint(p, r, draw.primary, draw.secondary,
+                                          false, lightMode, lift, mainFont);
       }
 
       /*
@@ -680,13 +885,8 @@ protected:
     const bool xkbReady = xkb.isReady();
 
     const auto items = KDEKeyCast::StatusIndicatorProvider::collect(
-        hideKeys,
-        pauseInput,
-        clickThrough,
-        alwaysOnTop,
-        onlyShortcuts,
-        xkbReady,
-        xkbReady && xkb.ledActive("Caps Lock"),
+        hideKeys, pauseInput, clickThrough, alwaysOnTop, onlyShortcuts,
+        xkbReady, xkbReady && xkb.ledActive("Caps Lock"),
         xkbReady && xkb.ledActive("Num Lock"),
         xkbReady && xkb.ledActive("Scroll Lock"));
 
@@ -695,7 +895,31 @@ protected:
 
   void contextMenuEvent(QContextMenuEvent *event) override;
 
+  void showEvent(QShowEvent *event) override {
+    QWidget::showEvent(event);
+    notifyStateChanged();
+  }
+
+  void hideEvent(QHideEvent *event) override {
+    QWidget::hideEvent(event);
+    notifyStateChanged();
+  }
+
 private:
+  bool isAppletAvailable() const {
+    constexpr qint64 heartbeatTimeoutMs = 15000;
+    return lastAppletHeartbeatMs > 0 &&
+           QDateTime::currentMSecsSinceEpoch() - lastAppletHeartbeatMs <
+               heartbeatTimeoutMs;
+  }
+
+  void notifyStateChanged() {
+    Q_EMIT stateChanged(getState());
+  }
+
+  void showContextMenu(const QPoint &globalPos);
+  KDEKeyCast::ContextMenuState getContextMenuState() const;
+  KDEKeyCast::ContextMenu::Actions createContextMenuActions();
   /*
    * -----------------------------------------------------------
    * ESTADO REAL MULTIMEDIA
@@ -746,14 +970,6 @@ private:
   // Linux / XKB
   // ---------------------------------------------------------------
 
-
-
-
-
-
-
-
-
   /*
    * ---------------------------------------------------------------
    * Wayland keyboard
@@ -786,7 +1002,8 @@ private:
 
     if (status == ComposeResult::Composing) {
 
-      composeSequence.append(visualName, xkbSecondaryLegends(linuxKeyCode, visualName));
+      composeSequence.append(visualName,
+                             xkbSecondaryLegends(linuxKeyCode, visualName));
 
       /*
        * Primera tecla de la composición.
@@ -818,9 +1035,11 @@ private:
 
     if (status == ComposeResult::Composed) {
 
-      composeSequence.append(visualName, xkbSecondaryLegends(linuxKeyCode, visualName));
+      composeSequence.append(visualName,
+                             xkbSecondaryLegends(linuxKeyCode, visualName));
 
-      const int index = KDEKeyCast::ComposeVisualHandler::findPendingEntry(visualQueue);
+      const int index =
+          KDEKeyCast::ComposeVisualHandler::findPendingEntry(visualQueue);
 
       /*
        * Ejemplo:
@@ -870,14 +1089,15 @@ private:
 
     if (status == ComposeResult::Cancelled) {
 
-      const int index = KDEKeyCast::ComposeVisualHandler::findPendingEntry(visualQueue);
+      const int index =
+          KDEKeyCast::ComposeVisualHandler::findPendingEntry(visualQueue);
 
       /*
        * La dead key deja de ser "pendiente".
        * Se conserva como pulsación normal.
        */
-      KDEKeyCast::ComposeVisualHandler::cancel(
-          visualQueue, index, displayDurationMs);
+      KDEKeyCast::ComposeVisualHandler::cancel(visualQueue, index,
+                                               displayDurationMs);
 
       resetComposeSequence();
 
@@ -964,15 +1184,13 @@ private:
     return KDEKeyCast::KeyDisplayFormatter::displayName(fallbackName);
   }
 
-  void trimVisualQueue() {
-    KDEKeyCast::VisualEntryManager::trim(visualQueue);
-  }
+  void trimVisualQueue() { KDEKeyCast::VisualEntryManager::trim(visualQueue); }
 
   void addVisualEntry(const QStringList &keys, bool combination,
                       int linuxKeyCode = -1) {
-    if (KDEKeyCast::VisualEntryManager::add(
-            visualQueue, keys, combination, linuxKeyCode,
-            pauseInput, onlyShortcuts, displayDurationMs)) {
+    if (KDEKeyCast::VisualEntryManager::add(visualQueue, keys, combination,
+                                            linuxKeyCode, pauseInput,
+                                            onlyShortcuts, displayDurationMs)) {
       update();
     }
   }
@@ -980,21 +1198,20 @@ private:
   void addKeyboardVisualEntry(const QStringList &keys, bool combination,
                               int linuxKeyCode = -1) {
     if (KDEKeyCast::VisualEntryManager::addKeyboard(
-            visualQueue, keys, combination, linuxKeyCode,
-            pauseInput, onlyShortcuts, displayDurationMs, hideKeys)) {
+            visualQueue, keys, combination, linuxKeyCode, pauseInput,
+            onlyShortcuts, displayDurationMs, hideKeys)) {
       update();
     }
   }
 
   void addMouseButton(const QString &keyName) {
-    const QString visualName = KDEKeyCast::KeyDisplayFormatter::displayName(keyName);
-
+    const QString visualName =
+        KDEKeyCast::KeyDisplayFormatter::displayName(keyName);
 
     QStringList keys = currentModifierNames();
     keys.append(visualName);
 
     const bool combination = keys.size() > 1;
-
 
     addVisualEntry(keys, combination);
   }
@@ -1017,8 +1234,8 @@ private:
       return;
 
     if (!modifiers.isEmpty()) {
-      if (KDEKeyCast::MouseWheelHandler::handle(
-              visualQueue, modifiers, label, displayDurationMs)) {
+      if (KDEKeyCast::MouseWheelHandler::handle(visualQueue, modifiers, label,
+                                                displayDurationMs)) {
         update();
       }
 
@@ -1032,11 +1249,8 @@ private:
   }
 
   void finishCombination() {
-    const QStringList combination =
-        KDEKeyCast::KeyCombinationHandler::finish(
-            combinationActive,
-            currentCombination,
-            currentCombinationKey);
+    const QStringList combination = KDEKeyCast::KeyCombinationHandler::finish(
+        combinationActive, currentCombination, currentCombinationKey);
 
     if (combination.size() >= 2)
       addKeyboardVisualEntry(combination, true);
@@ -1048,20 +1262,16 @@ private:
   }
 
   bool hasNonShiftModifier() const {
-    return KDEKeyCast::ModifierKeyHelper::hasNonShiftModifier(
-        pressedModifiers);
+    return KDEKeyCast::ModifierKeyHelper::hasNonShiftModifier(pressedModifiers);
   }
 
   bool isShiftOnlyTextKey(const QString &visualName) const {
-    return KDEKeyCast::KeyDisplayFormatter::isShiftOnlyTextKey(
-        visualName);
+    return KDEKeyCast::KeyDisplayFormatter::isShiftOnlyTextKey(visualName);
   }
 
   void startCombinationIfNeeded() {
     KDEKeyCast::KeyCombinationHandler::startIfNeeded(
-        combinationActive,
-        currentCombination,
-        currentCombinationKey,
+        combinationActive, currentCombination, currentCombinationKey,
         currentModifierNames());
   }
 
@@ -1185,7 +1395,9 @@ private:
 
       const QString name = xkbDisplayName(linuxKeyCode, keyName);
 
-      QString visualName = name.isEmpty() ? KDEKeyCast::KeyDisplayFormatter::displayName(keyName) : name;
+      QString visualName =
+          name.isEmpty() ? KDEKeyCast::KeyDisplayFormatter::displayName(keyName)
+                         : name;
 
       /*
        * -------------------------------------------------------
@@ -1270,7 +1482,7 @@ private:
 
         const QStringList visual =
             KDEKeyCast::SystemKeyDisplayFormatter::format(systemKeyType,
-                                                           systemState);
+                                                          systemState);
 
         if (!visual.isEmpty()) {
           addVisualEntry(visual, false, linuxKeyCode);
@@ -1383,97 +1595,37 @@ private:
   void addDisplayDurationAction(QMenu &menu) {
     auto *action = KDEKeyCast::DisplayDurationControl::createAction(
         menu, displayDurationMs, lightMode,
-        [this](qint64 value) {
-          displayDurationMs = value;
-          settings.setDisplayDurationMs(displayDurationMs);
-        });
+        [this](qint64 value) { setDisplayDurationMs(value); });
 
     menu.addAction(action);
   }
 
   void toggleAlwaysOnTop() {
-    QDBusMessage message = QDBusMessage::createMethodCall(
-        QStringLiteral("org.kde.kglobalaccel"),
-        QStringLiteral("/component/kwin"),
-        QStringLiteral("org.kde.kglobalaccel.Component"),
-        QStringLiteral("invokeShortcut"));
-
-    message << QStringLiteral("kde-keycast-toggle-keep-above");
-
-    QDBusConnection::sessionBus().asyncCall(message);
+    setAlwaysOnTop(!alwaysOnTop);
   }
 
   void toggleCompactMode() {
-    compactMode = !compactMode;
-
-    KDEKeyCast::WindowGeometryHelper::applyCompactMode(*this,
-                                                       compactMode);
-
-    qDebug() << "KDE KeyCast: compact mode =" << compactMode
-             << "width =" << (compactMode ? 300 : 400);
-
-    update();
+    setCompactMode(!compactMode);
   }
 
   void toggleLightMode() {
-    lightMode = !lightMode;
-
-    if (KDEKeyCast::MouseEffect::isEnabled()) {
-      KDEKeyCast::MouseEffect::setDarkMode(!lightMode);
-    }
-
-    qDebug() << "KDE KeyCast: light mode =" << lightMode;
-
-    updateApplicationIcon();
-
-    update();
+    setLightMode(!lightMode);
   }
 
   void toggleHideKeys() {
-    hideKeys = !hideKeys;
-
-    qDebug() << "KDE KeyCast: hide keys =" << hideKeys;
-
-    update();
+    setHideKeys(!hideKeys);
   }
 
   void togglePauseInput() {
-    pauseInput = !pauseInput;
-
-    qDebug() << "KDE KeyCast: pause input =" << pauseInput;
-
-    update();
+    setPauseInput(!pauseInput);
   }
 
   void toggleClickThrough() {
-    clickThrough = !clickThrough;
-
-    if (windowHandle()) {
-      windowHandle()->setFlag(Qt::WindowTransparentForInput, clickThrough);
-    }
-
-    qDebug() << "KDE KeyCast: click-through =" << clickThrough;
-
-    update();
+    setClickThrough(!clickThrough);
   }
 
   void toggleOnlyShortcuts() {
-    onlyShortcuts = !onlyShortcuts;
-
-    /*
-     * Al activar el modo eliminamos inmediatamente
-     * las entradas individuales que ya estén visibles.
-     *
-     * Las combinaciones se conservan.
-     */
-    if (onlyShortcuts) {
-
-      KDEKeyCast::VisualEntryManager::removeIndividualEntries(visualQueue);
-    }
-
-    settings.setOnlyShortcuts(onlyShortcuts);
-
-    update();
+    setOnlyShortcuts(!onlyShortcuts);
   }
 
   void showShortcutHelp() {
@@ -1526,6 +1678,8 @@ private:
 
   QVector<VisualEntry> visualQueue;
 
+  qint64 lastAppletHeartbeatMs = 0;
+
   bool combinationActive = false;
   QStringList currentCombination;
   QString currentCombinationKey;
@@ -1542,58 +1696,41 @@ private:
   bool onlyShortcuts = false;
 };
 
-
-
 void KeyCast::contextMenuEvent(QContextMenuEvent *event) {
+  showContextMenu(event->globalPos());
+}
+
+KDEKeyCast::ContextMenuState KeyCast::getContextMenuState() const {
   KDEKeyCast::ContextMenuState state;
 
   state.compactMode = compactMode;
-
   state.lightMode = lightMode;
-
   state.hideKeys = hideKeys;
-
   state.onlyShortcuts = onlyShortcuts;
-
   state.pauseInput = pauseInput;
-
   state.clickThrough = clickThrough;
-
   state.alwaysOnTop = alwaysOnTop;
 
   state.mouseEffectSupported = KDEKeyCast::MouseEffect::isSupported();
-
   state.mouseEffectEnabled =
       state.mouseEffectSupported && settings.mouseEffectEnabled();
 
+  return state;
+}
+
+KDEKeyCast::ContextMenu::Actions KeyCast::createContextMenuActions() {
   KDEKeyCast::ContextMenu::Actions actions;
 
   actions.toggleCompactMode = [this]() { toggleCompactMode(); };
-
   actions.toggleLightMode = [this]() { toggleLightMode(); };
-
   actions.toggleHideKeys = [this]() { toggleHideKeys(); };
-
   actions.toggleOnlyShortcuts = [this]() { toggleOnlyShortcuts(); };
-
   actions.togglePauseInput = [this]() { togglePauseInput(); };
-
   actions.toggleClickThrough = [this]() { toggleClickThrough(); };
-
   actions.toggleAlwaysOnTop = [this]() { toggleAlwaysOnTop(); };
 
   actions.toggleMouseEffect = [this]() {
-    const bool visualEnabled = !settings.mouseEffectEnabled();
-
-    const bool success =
-        KDEKeyCast::MouseEffect::isEnabled() &&
-        KDEKeyCast::MouseEffect::setVisualEnabled(visualEnabled);
-
-    if (success) {
-      settings.setMouseEffectEnabled(visualEnabled);
-    } else {
-      qWarning() << "KDE KeyCast: could not change mouse visibility";
-    }
+    setMouseEffectEnabled(!settings.mouseEffectEnabled());
   };
 
   actions.addDisplayDuration = [this](QMenu &menu) {
@@ -1601,12 +1738,17 @@ void KeyCast::contextMenuEvent(QContextMenuEvent *event) {
   };
 
   actions.showShortcutHelp = [this]() { showShortcutHelp(); };
-
   actions.showAbout = [this]() { showAbout(); };
-
   actions.quit = []() { QApplication::quit(); };
 
-  KDEKeyCast::ContextMenu::exec(this, event->globalPos(), state, actions);
+  return actions;
+}
+
+void KeyCast::showContextMenu(const QPoint &globalPos) {
+  const auto state = getContextMenuState();
+  const auto actions = createContextMenuActions();
+
+  KDEKeyCast::ContextMenu::exec(this, globalPos, state, actions);
 }
 
 /*

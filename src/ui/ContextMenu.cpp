@@ -13,6 +13,9 @@
 #include <QLabel>
 #include <QMenu>
 #include <QPainter>
+#include <QPointer>
+#include <QSignalBlocker>
+#include <memory>
 #include <QWidget>
 #include <QWidgetAction>
 
@@ -69,7 +72,7 @@ protected:
   }
 };
 
-QWidgetAction *addSwitchAction(QMenu &menu, const QString &text, bool checked,
+SwitchButton *addSwitchAction(QMenu &menu, const QString &text, bool checked,
                                const std::function<void(bool)> &onToggled) {
   auto *action = new QWidgetAction(&menu);
 
@@ -95,107 +98,164 @@ QWidgetAction *addSwitchAction(QMenu &menu, const QString &text, bool checked,
 
   menu.addAction(action);
 
-  return action;
+  return button;
 }
 
 } // namespace
 
-void ContextMenu::exec(QWidget *parent, const QPoint &globalPos,
-                       const ContextMenuState &state, const Actions &actions) {
-  QMenu menu(parent);
+QMenu *ContextMenu::create(
+    QWidget *parent,
+    std::function<ContextMenuState()> stateProvider,
+    const Actions &actions) {
 
-  addSwitchAction(
-      menu, QCoreApplication::translate("ContextMenu", "Compact mode"),
+  if (!stateProvider)
+    stateProvider = []() { return ContextMenuState{}; };
+
+  auto *menu = new QMenu(parent);
+  const ContextMenuState state = stateProvider();
+
+  QPointer<SwitchButton> compactButton = addSwitchAction(
+      *menu, QCoreApplication::translate("ContextMenu", "Compact mode"),
       state.compactMode, [callback = actions.toggleCompactMode](bool) {
         if (callback)
           callback();
       });
 
-  addSwitchAction(menu,
-                  QCoreApplication::translate("ContextMenu", "Light mode"),
-                  state.lightMode, [callback = actions.toggleLightMode](bool) {
-                    if (callback)
-                      callback();
-                  });
+  QPointer<SwitchButton> lightButton = addSwitchAction(
+      *menu, QCoreApplication::translate("ContextMenu", "Light mode"),
+      state.lightMode, [callback = actions.toggleLightMode](bool) {
+        if (callback)
+          callback();
+      });
+
+  QPointer<SwitchButton> mouseButton;
   if (state.mouseEffectSupported) {
-    addSwitchAction(
-        menu, QCoreApplication::translate("ContextMenu", "Show mouse"),
+    mouseButton = addSwitchAction(
+        *menu, QCoreApplication::translate("ContextMenu", "Show mouse"),
         state.mouseEffectEnabled, [callback = actions.toggleMouseEffect](bool) {
           if (callback)
             callback();
         });
   }
 
-  addSwitchAction(menu, QCoreApplication::translate("ContextMenu", "Hide keys"),
-                  state.hideKeys, [callback = actions.toggleHideKeys](bool) {
-                    if (callback)
-                      callback();
-                  });
+  QPointer<SwitchButton> hideKeysButton = addSwitchAction(
+      *menu, QCoreApplication::translate("ContextMenu", "Hide keys"),
+      state.hideKeys, [callback = actions.toggleHideKeys](bool) {
+        if (callback)
+          callback();
+      });
 
-  addSwitchAction(
-      menu, QCoreApplication::translate("ContextMenu", "Only shortcuts"),
+  QPointer<SwitchButton> shortcutsButton = addSwitchAction(
+      *menu, QCoreApplication::translate("ContextMenu", "Only shortcuts"),
       state.onlyShortcuts, [callback = actions.toggleOnlyShortcuts](bool) {
         if (callback)
           callback();
       });
 
-  addSwitchAction(
-      menu, QCoreApplication::translate("ContextMenu", "Pause input"),
+  QPointer<SwitchButton> pauseButton = addSwitchAction(
+      *menu, QCoreApplication::translate("ContextMenu", "Pause input"),
       state.pauseInput, [callback = actions.togglePauseInput](bool) {
         if (callback)
           callback();
       });
 
-  addSwitchAction(
-      menu, QCoreApplication::translate("ContextMenu", "Click-through"),
+  QPointer<SwitchButton> clickThroughButton = addSwitchAction(
+      *menu, QCoreApplication::translate("ContextMenu", "Click-through"),
       state.clickThrough, [callback = actions.toggleClickThrough](bool) {
         if (callback)
           callback();
       });
 
-  addSwitchAction(
-      menu, QCoreApplication::translate("ContextMenu", "Always on top"),
+  QPointer<SwitchButton> alwaysOnTopButton = addSwitchAction(
+      *menu, QCoreApplication::translate("ContextMenu", "Always on top"),
       state.alwaysOnTop, [callback = actions.toggleAlwaysOnTop](bool) {
         if (callback)
           callback();
       });
 
   if (actions.addDisplayDuration)
-    actions.addDisplayDuration(menu);
+    actions.addDisplayDuration(*menu);
 
-  menu.addSeparator();
+  menu->addSeparator();
 
-
-  QAction *shortcutsAction = menu.addAction(
+  QAction *shortcutsAction = menu->addAction(
       QCoreApplication::translate("ContextMenu", "Keyboard shortcuts"));
 
-  QObject::connect(shortcutsAction, &QAction::triggered, parent,
+  QObject::connect(shortcutsAction, &QAction::triggered, menu,
                    [callback = actions.showShortcutHelp]() {
                      if (callback)
                        callback();
                    });
 
-  QAction *aboutAction = menu.addAction(
+  QAction *aboutAction = menu->addAction(
       QCoreApplication::translate("ContextMenu", "About KDE KeyCast"));
 
-  QObject::connect(aboutAction, &QAction::triggered, parent,
+  QObject::connect(aboutAction, &QAction::triggered, menu,
                    [callback = actions.showAbout]() {
                      if (callback)
                        callback();
                    });
 
-  menu.addSeparator();
+  menu->addSeparator();
 
   QAction *quitAction =
-      menu.addAction(QCoreApplication::translate("ContextMenu", "Quit"));
+      menu->addAction(QCoreApplication::translate("ContextMenu", "Quit"));
 
-  QObject::connect(quitAction, &QAction::triggered, parent,
+  QObject::connect(quitAction, &QAction::triggered, menu,
                    [callback = actions.quit]() {
                      if (callback)
                        callback();
                    });
 
-  menu.exec(globalPos);
+  QObject::connect(
+      menu, &QMenu::aboutToShow, menu,
+      [stateProvider, compactButton, lightButton, mouseButton,
+       hideKeysButton, shortcutsButton, pauseButton, clickThroughButton,
+       alwaysOnTopButton]() {
+        const ContextMenuState current = stateProvider();
+
+        if (compactButton) {
+          const QSignalBlocker blocker(compactButton);
+          compactButton->setChecked(current.compactMode);
+        }
+        if (lightButton) {
+          const QSignalBlocker blocker(lightButton);
+          lightButton->setChecked(current.lightMode);
+        }
+        if (mouseButton) {
+          const QSignalBlocker blocker(mouseButton);
+          mouseButton->setChecked(current.mouseEffectEnabled);
+        }
+        if (hideKeysButton) {
+          const QSignalBlocker blocker(hideKeysButton);
+          hideKeysButton->setChecked(current.hideKeys);
+        }
+        if (shortcutsButton) {
+          const QSignalBlocker blocker(shortcutsButton);
+          shortcutsButton->setChecked(current.onlyShortcuts);
+        }
+        if (pauseButton) {
+          const QSignalBlocker blocker(pauseButton);
+          pauseButton->setChecked(current.pauseInput);
+        }
+        if (clickThroughButton) {
+          const QSignalBlocker blocker(clickThroughButton);
+          clickThroughButton->setChecked(current.clickThrough);
+        }
+        if (alwaysOnTopButton) {
+          const QSignalBlocker blocker(alwaysOnTopButton);
+          alwaysOnTopButton->setChecked(current.alwaysOnTop);
+        }
+      });
+
+  return menu;
+}
+
+void ContextMenu::exec(QWidget *parent, const QPoint &globalPos,
+                       const ContextMenuState &state, const Actions &actions) {
+  std::unique_ptr<QMenu> menu(
+      create(parent, [state]() { return state; }, actions));
+  menu->exec(globalPos);
 }
 
 } // namespace KDEKeyCast
