@@ -50,10 +50,19 @@ PlasmoidItem {
         Layout.minimumWidth: 320
         Layout.minimumHeight: 560
 
-        ColumnLayout {
+        PlasmaComponents.ScrollView {
+            id: scrollView
             anchors.fill: parent
-            anchors.margins: 16
-            spacing: 8
+            clip: true
+            contentWidth: availableWidth
+            contentHeight: contentLayout.implicitHeight + 32
+
+            ColumnLayout {
+                id: contentLayout
+                x: 16
+                y: 16
+                width: scrollView.availableWidth - 32
+                spacing: 8
 
             PlasmaComponents.Label {
                 text: "KDE KeyCast"
@@ -168,16 +177,13 @@ PlasmoidItem {
                 onMoved: adapter.setOption("displayDurationMs", Math.round(value))
             }
 
-            Item {
-                Layout.fillHeight: true
-            }
-
             PlasmaComponents.Button {
                 text: i18nc("Plasmoid", "Quit KDE KeyCast")
                 icon.name: "application-exit"
                 enabled: adapter.connected
                 Layout.fillWidth: true
                 onClicked: adapter.quitApplication()
+            }
             }
         }
     }
