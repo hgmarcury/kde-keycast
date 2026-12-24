@@ -1,18 +1,22 @@
 # Maintainer: Marc G. <hgmarcury@gmail.com>
 pkgname=kde-keycast
-pkgver=1.3.0
+pkgver=1.4.0
 pkgrel=1
 pkgdesc="Keyboard and mouse visualizer for KDE Plasma"
 arch=('x86_64')
 url="https://github.com/hgmarcury/kde-keycast"
 license=('GPL-3.0-or-later')
 
-_commit=f3841b889778485f6964ab0c5c84d7ef257f51f2
+_commit=4e0552728bf1f1d8127693862282f698d2c7cb6b
 
 depends=(
     'kwin'
     'qt6-base'
     'qt6-tools'
+    'qt6-declarative'
+    'libplasma'
+    'kirigami'
+    'libepoxy'
     'kconfig'
     'libevdev'
     'libxkbcommon'
@@ -32,6 +36,10 @@ makedepends=(
     'vulkan-headers'
     'qt6-base'
     'qt6-tools'
+    'qt6-declarative'
+    'gettext'
+    'libdrm'
+    'libpciaccess'
     'kwin'
     'libevdev'
     'libxkbcommon'

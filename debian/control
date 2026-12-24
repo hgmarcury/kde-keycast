@@ -15,6 +15,7 @@ Build-Depends:
  libevdev-dev,
  libxkbcommon-dev,
  libwayland-dev,
+ libdrm-dev,
  pkgconf
 Standards-Version: 4.7.2
 Rules-Requires-Root: no
@@ -25,6 +26,7 @@ Depends:
  ${shlibs:Depends},
  ${misc:Depends},
  kwin-wayland,
+ plasma-desktoptheme,
  pkexec,
  qdbus-qt6,
  libkf6config-bin,

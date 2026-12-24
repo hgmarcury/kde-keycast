@@ -1,3 +1,19 @@
+kde-keycast (1.4.0-1+resolute1) resolute; urgency=medium
+
+  * Add native KDE Plasma system tray applet and configuration controls.
+  * Improve QML module installation and packaging support.
+  * Improve installation and KWin reconfiguration handling.
+
+ -- Marc G. <hgmarcury@gmail.com>  Wed, 23 Dec 2026 16:45:00 +0100
+
+kde-keycast (1.4.0-1+noble1) noble; urgency=medium
+
+  * Add native KDE Plasma system tray applet and configuration controls.
+  * Improve QML module installation and packaging support.
+  * Improve installation and KWin reconfiguration handling.
+
+ -- Marc G. <hgmarcury@gmail.com>  Tue, 22 Dec 2026 18:08:00 +0100
+
 kde-keycast (1.3.0-1+noble1) noble; urgency=medium
 
   * Replace ShowMeTheKey with the native KWin input backend.

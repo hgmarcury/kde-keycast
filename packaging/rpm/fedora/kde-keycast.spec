@@ -1,6 +1,6 @@
 Name:           kde-keycast
-Version:        1.3.0
-%global commit f3841b889778485f6964ab0c5c84d7ef257f51f2
+Version:        1.4.0
+%global commit 4e0552728bf1f1d8127693862282f698d2c7cb6b
 Release:        1%{?dist}
 Summary:        Keyboard and mouse visualizer for KDE Plasma
 License:        GPL-3.0-or-later
@@ -24,6 +24,8 @@ BuildRequires:  pkgconf-pkg-config
 BuildRequires:  libepoxy-devel
 BuildRequires:  libdrm-devel
 BuildRequires:  libpciaccess-devel
+BuildRequires:  qt6-linguist
+BuildRequires:  gettext
 
 Requires:       kwin-wayland
 Requires:       qt6-qttools
@@ -93,11 +95,20 @@ fi
 %{_datadir}/icons/hicolor/scalable/apps/keycast-light.svg
 %{_datadir}/icons/hicolor/scalable/apps/keycast-dark.svg
 
+%{_libdir}/qt6/qml/org/kde/keycast/*
+%{_datadir}/plasma/plasmoids/com.github.hgmarcury.kde-keycast/
+%{_datadir}/icons/hicolor/scalable/apps/keycast-symbolic.svg
+
 %{_datadir}/metainfo/com.github.hgmarcury.kde-keycast.metainfo.xml
 
 %{_datadir}/kde-keycast/translations/kde-keycast_es.qm
 
 %changelog
+* Tue Dec 22 2026 Marc G. <hgmarcury@gmail.com> - 1.4.0-1
+- Add native Plasma system tray applet and configuration controls.
+- Improve QML module installation and packaging support.
+- Improve installation and KWin reconfiguration handling.
+
 * Fri Dec 11 2026 Marc G. <hgmarcury@gmail.com> - 1.3.0-1
 - Replace ShowMeTheKey with the native KWin input backend.
 - Remove AppImage support and obsolete input permission management.
