@@ -5,7 +5,7 @@
 cmake_minimum_required(VERSION 3.16)
 
 project(kde-keycast
-  VERSION 1.3.0
+  VERSION 1.4.0
   LANGUAGES C CXX
 )
 
@@ -71,12 +71,10 @@ endif()
 
 qt_policy(SET QTP0001 NEW)
 
-find_program(KDE_KEYCAST_LCONVERT_EXECUTABLE NAMES lconvert)
 find_program(KDE_KEYCAST_MSGFMT_EXECUTABLE NAMES msgfmt)
 
-if(NOT KDE_KEYCAST_LCONVERT_EXECUTABLE OR
-   NOT KDE_KEYCAST_MSGFMT_EXECUTABLE)
-    message(FATAL_ERROR "lconvert and msgfmt are required to build the Plasma applet translations.")
+if(NOT TARGET Qt6::lconvert OR NOT KDE_KEYCAST_MSGFMT_EXECUTABLE)
+    message(FATAL_ERROR "Qt6 LinguistTools and msgfmt are required to build the Plasma applet translations.")
 endif()
 
 find_package(PkgConfig REQUIRED)
@@ -313,7 +311,7 @@ add_custom_command(
     OUTPUT "${KDE_KEYCAST_PLASMOID_MO}"
     COMMAND "${CMAKE_COMMAND}" -E make_directory
         "${KDE_KEYCAST_PLASMOID_LOCALE_DIR}"
-    COMMAND "${KDE_KEYCAST_LCONVERT_EXECUTABLE}"
+    COMMAND "$<TARGET_FILE:Qt6::lconvert>"
         -i "${CMAKE_CURRENT_SOURCE_DIR}/translations/kde-keycast_es.ts"
         -of po
         -o "${KDE_KEYCAST_PLASMOID_PO}"
