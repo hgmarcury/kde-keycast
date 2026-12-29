@@ -302,8 +302,8 @@ KDE KeyCast has currently been tested successfully on:
 - **KDE neon** — KDE Plasma on Wayland
 - **Kubuntu 26.04.1 LTS** — KDE Plasma 6.6.6 on Wayland (DEB package)
 - **openSUSE Tumbleweed** — KDE Plasma on Wayland (RPM package)
-- **Fedora 44 KDE** — KDE Plasma on Wayland (RPM package)
-- **EndeavourOS KDE** — KDE Plasma on Wayland
+- **Fedora 45 KDE** — KDE Plasma on Wayland (RPM package)
+- **EndeavourOS KDE** — KDE Plasma on Wayland (Arch package)
 
 Additional distributions will be added as they are tested on clean installations.
 

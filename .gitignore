@@ -55,3 +55,19 @@ CMakeLists.txt.*
 # ============================================================
 
 /kwin/effects/kde-keycast-cursor/versions/
+
+# Generated Debian packaging artifacts
+/debian/.debhelper/
+/debian/debhelper-build-stamp
+/debian/files
+/debian/kde-keycast.debhelper.log
+/debian/kde-keycast.substvars
+/debian/kde-keycast/
+
+# Generated KWin source/build artifacts
+/kwin-6.8.4/
+/kwin_6.8.4-*.dsc
+/kwin_6.8.4*.tar.xz
+
+# Generated Debian build directory
+/obj-x86_64-linux-gnu/

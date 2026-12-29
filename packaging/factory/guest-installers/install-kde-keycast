@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+readonly SOURCE="/tmp/kde-keycast-vm-package"
+
+[[ "$#" -eq 0 ]] || {
+    printf 'ERROR: This installer accepts no arguments.\n' >&2
+    exit 2
+}
+
+[[ -f "${SOURCE}" && ! -L "${SOURCE}" ]] || {
+    printf 'ERROR: Missing package or source is not a regular file.\n' >&2
+    exit 1
+}
+
+source /etc/os-release
+
+case "${ID}" in
+    ubuntu)
+        filename="kde-keycast_1.4.0-1+resolute1_amd64.deb"
+        expected="8e339290b907d95fd6e3f766920cc5bbd052a659d0b6f88c423e71db45fa7ba1"
+        ;;
+    fedora)
+        filename="kde-keycast-1.4.0-1.fc45.x86_64.rpm"
+        expected="163aa8dae048bbea55d6d53cf1a500488ebab9e08e89bae76708526386ea32f2"
+        ;;
+    opensuse-tumbleweed)
+        filename="kde-keycast-1.4.0-1.x86_64.rpm"
+        expected="3e12dead9c9c928332baccf46445fa968f5fd415d0b6afc65d0f5c853a78582e"
+        ;;
+    endeavouros)
+        filename="kde-keycast-1.4.0-1-x86_64.pkg.tar.zst"
+        expected="cf69c3fd32f58a107460e0196eaf81a027097dc1772fe984b00d4dbc7700ba68"
+        ;;
+    *)
+        printf 'ERROR: Unsupported distribution ID: %s\n' "${ID}" >&2
+        exit 1
+        ;;
+esac
+
+workdir="$(mktemp -d /var/tmp/kde-keycast-install.XXXXXXXX)"
+trap 'rm -rf -- "${workdir}"' EXIT
+
+staged="${workdir}/${filename}"
+cp -- "${SOURCE}" "${staged}"
+chmod 600 "${staged}"
+
+printf '%s  %s\n' "${expected}" "${staged}" | sha256sum --check --status || {
+    printf 'ERROR: SHA256 mismatch. Package will not be installed.\n' >&2
+    exit 1
+}
+
+printf 'Verified KDE KeyCast 1.4.0 package for %s.\n' "${ID}"
+
+case "${ID}" in
+    ubuntu)
+        apt install -y "${staged}"
+        ;;
+    fedora)
+        dnf install -y "${staged}"
+        ;;
+    opensuse-tumbleweed)
+        zypper --non-interactive install --allow-unsigned-rpm "${staged}"
+        ;;
+    endeavouros)
+        pacman -U --noconfirm "${staged}"
+        ;;
+esac
+
+printf 'Installation completed successfully.\n'
