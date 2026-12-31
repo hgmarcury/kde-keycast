@@ -2,35 +2,42 @@
 set -Eeuo pipefail
 
 readonly SOURCE="/tmp/kde-keycast-vm-package"
+readonly MANIFEST="/tmp/kde-keycast-package-manifest"
 
 [[ "$#" -eq 0 ]] || {
     printf 'ERROR: This installer accepts no arguments.\n' >&2
     exit 2
 }
 
-[[ -f "${SOURCE}" && ! -L "${SOURCE}" ]] || {
-    printf 'ERROR: Missing package or source is not a regular file.\n' >&2
-    exit 1
-}
+for file in "${SOURCE}" "${MANIFEST}"; do
+    [[ -f "${file}" && ! -L "${file}" ]] || {
+        printf 'ERROR: Missing file or source is not a regular file: %s\n' "${file}" >&2
+        exit 1
+    }
+done
 
 source /etc/os-release
 
 case "${ID}" in
     ubuntu)
-        filename="kde-keycast_1.4.0-1+resolute1_amd64.deb"
-        expected="8e339290b907d95fd6e3f766920cc5bbd052a659d0b6f88c423e71db45fa7ba1"
+        [[ "${VERSION_CODENAME:-${UBUNTU_CODENAME:-}}" == "resolute" ]] || {
+            printf 'ERROR: This package requires Ubuntu codename resolute.\n' >&2
+            exit 1
+        }
+        expected_target="kubuntu-resolute"
         ;;
     fedora)
-        filename="kde-keycast-1.4.0-1.fc45.x86_64.rpm"
-        expected="163aa8dae048bbea55d6d53cf1a500488ebab9e08e89bae76708526386ea32f2"
+        [[ "${VERSION_ID:-}" == "45" ]] || {
+            printf 'ERROR: This package requires Fedora 45.\n' >&2
+            exit 1
+        }
+        expected_target="fedora"
         ;;
     opensuse-tumbleweed)
-        filename="kde-keycast-1.4.0-1.x86_64.rpm"
-        expected="3e12dead9c9c928332baccf46445fa968f5fd415d0b6afc65d0f5c853a78582e"
+        expected_target="opensuse"
         ;;
     endeavouros)
-        filename="kde-keycast-1.4.0-1-x86_64.pkg.tar.zst"
-        expected="cf69c3fd32f58a107460e0196eaf81a027097dc1772fe984b00d4dbc7700ba68"
+        expected_target="endeavouros"
         ;;
     *)
         printf 'ERROR: Unsupported distribution ID: %s\n' "${ID}" >&2
@@ -38,19 +45,98 @@ case "${ID}" in
         ;;
 esac
 
+mapfile -t manifest_lines < "${MANIFEST}"
+
+[[ "${#manifest_lines[@]}" -ge 4 ]] || {
+    printf 'ERROR: Package manifest is incomplete.\n' >&2
+    exit 1
+}
+
+[[ "${manifest_lines[0]}" == $'KDE-KEYCAST-MANIFEST\t1' ]] || {
+    printf 'ERROR: Unsupported package manifest format.\n' >&2
+    exit 1
+}
+
+tab=$'\t'
+target_pattern="^target${tab}([^${tab}]+)$"
+[[ "${manifest_lines[1]}" =~ ${target_pattern} ]] || {
+    printf 'ERROR: Invalid target record in manifest.\n' >&2
+    exit 1
+}
+target="${BASH_REMATCH[1]}"
+[[ "${target}" == "${expected_target}" ]] || {
+    printf 'ERROR: Manifest target does not match this distribution.\n' >&2
+    exit 1
+}
+
+version_pattern="^version${tab}([0-9]+\.[0-9]+\.[0-9]+)$"
+[[ "${manifest_lines[2]}" =~ ${version_pattern} ]] || {
+    printf 'ERROR: Invalid package version record in manifest.\n' >&2
+    exit 1
+}
+version="${BASH_REMATCH[1]}"
+
+escaped_version="${version//./\\.}"
+
+case "${ID}" in
+    ubuntu)
+        package_regex="^kde-keycast_${escaped_version}-1\\+resolute1_amd64\\.deb$"
+        ;;
+    fedora)
+        package_regex="^kde-keycast-${escaped_version}-1\\.fc45\\.x86_64\\.rpm$"
+        ;;
+    opensuse-tumbleweed)
+        package_regex="^kde-keycast-${escaped_version}-1\\.x86_64\\.rpm$"
+        ;;
+    endeavouros)
+        package_regex="^kde-keycast-${escaped_version}-1-x86_64\\.pkg\\.tar\\.zst$"
+        ;;
+esac
+
+selected_filename=""
+expected_hash=""
+matching_artifacts=0
+
+for line in "${manifest_lines[@]:3}"; do
+    artifact_pattern="^artifact${tab}([[:xdigit:]]{64})${tab}([^${tab}]+)$"
+    [[ "${line}" =~ ${artifact_pattern} ]] || {
+        printf 'ERROR: Invalid artifact record in manifest.\n' >&2
+        exit 1
+    }
+    hash="${BASH_REMATCH[1]}"
+    filename="${BASH_REMATCH[2]}"
+
+    [[ "${filename}" != */* && "${filename}" != "." && "${filename}" != ".." ]] || {
+        printf 'ERROR: Unsafe artifact filename in manifest.\n' >&2
+        exit 1
+    }
+
+    if [[ "${filename}" =~ ${package_regex} ]]; then
+        selected_filename="${filename}"
+        expected_hash="${hash}"
+        ((matching_artifacts += 1))
+    fi
+done
+
+[[ "${matching_artifacts}" -eq 1 ]] || {
+    printf 'ERROR: Expected exactly one installable package for %s; found %s.\n' \
+        "${ID}" "${matching_artifacts}" >&2
+    exit 1
+}
+
 workdir="$(mktemp -d /var/tmp/kde-keycast-install.XXXXXXXX)"
 trap 'rm -rf -- "${workdir}"' EXIT
 
-staged="${workdir}/${filename}"
+staged="${workdir}/${selected_filename}"
 cp -- "${SOURCE}" "${staged}"
 chmod 600 "${staged}"
 
-printf '%s  %s\n' "${expected}" "${staged}" | sha256sum --check --status || {
+printf '%s  %s\n' "${expected_hash}" "${staged}" | sha256sum --check --status || {
     printf 'ERROR: SHA256 mismatch. Package will not be installed.\n' >&2
     exit 1
 }
 
-printf 'Verified KDE KeyCast 1.4.0 package for %s.\n' "${ID}"
+printf 'Verified KDE KeyCast %s package for %s.\n' "${version}" "${ID}"
 
 case "${ID}" in
     ubuntu)

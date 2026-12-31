@@ -129,7 +129,7 @@ docker run --rm \
 
 "${SCRIPT_DIR}/write-build-info.sh" \
     "${ARCH_OUTPUT_DIR}" \
-    "endeavouros / Arch Linux" \
+    "endeavouros" \
     "${PROJECT_VERSION}" \
     "${PROJECT_COMMIT}" \
     "${ARCHIVE_NAME}" \

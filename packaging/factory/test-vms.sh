@@ -52,6 +52,8 @@ VM_NAMES=( "kubuntu" "fedora" "open Suse" "EndeavourOs" )
 SSH_ALIASES=( "keycast-kubuntu" "keycast-fedora" "keycast-opensuse" "keycast-endeavouros" )
 EXPECTED_PORTS=( "2221" "2223" "2224" "2222" )
 EXPECTED_OS_IDS=( "ubuntu" "fedora" "opensuse-tumbleweed" "endeavouros" )
+EXPECTED_VERSION_IDS=( "" "45" "" "" )
+EXPECTED_CODENAMES=( "resolute" "" "" "" )
 TARGET_DIRS=( "kubuntu-resolute" "fedora" "opensuse" "endeavouros" )
 PACKAGE_PATTERNS=(
     'kde-keycast_*.deb'
@@ -159,7 +161,9 @@ cleanup() {
 select_package() {
     local target="$1" pattern="$2"
     local directory="${FACTORY_RUN_DIR}/${target}"
+    local manifest="${directory}/PACKAGE-MANIFEST"
     local -a matches=()
+    local selected filename manifest_hash actual_hash
 
     [[ -d "${directory}" ]] || {
         printf 'ERROR: Missing build directory: %s\n' "${directory}" >&2
@@ -169,9 +173,18 @@ select_package() {
         printf 'ERROR: Missing SHA256SUMS in %s\n' "${directory}" >&2
         return 1
     }
+    [[ -f "${manifest}" ]] || {
+        printf 'ERROR: Missing PACKAGE-MANIFEST in %s\n' "${directory}" >&2
+        return 1
+    }
 
     ( cd "${directory}" && sha256sum --check SHA256SUMS >&2 ) || {
         printf 'ERROR: Package checksum validation failed: %s\n' "${target}" >&2
+        return 1
+    }
+
+    [[ "$(head -n 1 "${manifest}")" == $'KDE-KEYCAST-MANIFEST\t1' ]] || {
+        printf 'ERROR: Unsupported or invalid package manifest: %s\n' "${manifest}" >&2
         return 1
     }
 
@@ -186,15 +199,39 @@ select_package() {
         return 1
     fi
 
-    local selected="${matches[0]}"
-    grep -Fq -- "$(basename "${selected}")" "${directory}/SHA256SUMS" || {
-        printf 'ERROR: Selected package is absent from SHA256SUMS: %s\n' "${selected}" >&2
+    selected="${matches[0]}"
+    filename="$(basename "${selected}")"
+
+    manifest_hash="$(
+        awk -F '\t' -v target="${target}" -v version="${PROJECT_VERSION}" -v filename="${filename}" '
+            NR == 2 && ($1 != "target" || $2 != target) { invalid = 1 }
+            NR == 3 && ($1 != "version" || $2 != version) { invalid = 1 }
+            $1 == "artifact" && $3 == filename {
+                count++
+                hash = $2
+            }
+            END {
+                if (NR < 3 || invalid || count != 1 ||
+                    length(hash) != 64 || hash !~ /^[[:xdigit:]]+$/)
+                    exit 1
+                print hash
+            }
+        ' "${manifest}"
+    )" || {
+        printf 'ERROR: Manifest metadata or selected artifact is invalid: %s\n' "${filename}" >&2
+        return 1
+    }
+
+    actual_hash="$(sha256sum -- "${selected}")"
+    actual_hash="${actual_hash%% *}"
+
+    [[ "${manifest_hash}" == "${actual_hash}" ]] || {
+        printf 'ERROR: Manifest SHA256 mismatch for %s\n' "${filename}" >&2
         return 1
     }
 
     printf '%s\n' "${selected}"
 }
-
 preflight() {
     local i alias vm package
     printf 'KDE KeyCast VM test preflight\n'
@@ -250,10 +287,12 @@ run_one_vm() {
     local vm="${VM_NAMES[$index]}"
     local alias="${SSH_ALIASES[$index]}"
     local target="${TARGET_DIRS[$index]}"
-    local package remote_package verify_command log_file remote_os_id
+    local package remote_package remote_manifest verify_command log_file
+    local remote_os_info remote_os_id remote_version_id remote_codename
 
     package="$(select_package "${target}" "${PACKAGE_PATTERNS[$index]}")" || return 1
     remote_package="/tmp/kde-keycast-vm-package"
+    remote_manifest="/tmp/kde-keycast-package-manifest"
     verify_command="${VERIFY_COMMANDS[$index]}"
     log_file="${LOG_DIR}/${target}.log"
 
@@ -272,14 +311,33 @@ run_one_vm() {
     wait_for_ssh "${alias}" || return 1
 
     printf 'Checking remote distribution identity...\n'
-    remote_os_id="$(ssh -o BatchMode=yes "${alias}" \
-        '. /etc/os-release; printf "%s\n" "$ID"')" || return 1
+    remote_os_info="$(ssh -o BatchMode=yes "${alias}" \
+        '. /etc/os-release; printf "%s|%s|%s\n" "$ID" "${VERSION_ID:-}" "${VERSION_CODENAME:-${UBUNTU_CODENAME:-}}"')" || return 1
+    IFS='|' read -r remote_os_id remote_version_id remote_codename <<< "${remote_os_info}"
+
     if [[ "${remote_os_id}" != "${EXPECTED_OS_IDS[$index]}" ]]; then
         printf 'ERROR: Expected OS ID %s but %s reports %s.\n' \
             "${EXPECTED_OS_IDS[$index]}" "${vm}" "${remote_os_id}" >&2
         return 1
     fi
-    printf 'OS identity verified: %s\n' "${remote_os_id}" | tee -a "${log_file}"
+
+    if [[ -n "${EXPECTED_VERSION_IDS[$index]}" && \
+          "${remote_version_id}" != "${EXPECTED_VERSION_IDS[$index]}" ]]; then
+        printf 'ERROR: Expected VERSION_ID %s but %s reports %s.\n' \
+            "${EXPECTED_VERSION_IDS[$index]}" "${vm}" "${remote_version_id}" >&2
+        return 1
+    fi
+
+    if [[ -n "${EXPECTED_CODENAMES[$index]}" && \
+          "${remote_codename}" != "${EXPECTED_CODENAMES[$index]}" ]]; then
+        printf 'ERROR: Expected codename %s but %s reports %s.\n' \
+            "${EXPECTED_CODENAMES[$index]}" "${vm}" "${remote_codename}" >&2
+        return 1
+    fi
+
+    printf 'OS identity verified: ID=%s VERSION_ID=%s CODENAME=%s\n' \
+        "${remote_os_id}" "${remote_version_id:-unknown}" "${remote_codename:-unknown}" \
+        | tee -a "${log_file}"
 
     printf 'Checking authorized installer...\n'
     ssh -o BatchMode=yes "${alias}" \
@@ -291,6 +349,7 @@ run_one_vm() {
 
     printf 'Transferring %s...\n' "$(basename "${package}")"
     ssh -o BatchMode=yes "${alias}" "cat > '${remote_package}'" < "${package}" || return 1
+    ssh -o BatchMode=yes "${alias}" "cat > '${remote_manifest}'" < "${FACTORY_RUN_DIR}/${target}/PACKAGE-MANIFEST" || return 1
 
     printf 'Installing package with the verified helper...\n'
     ssh -o BatchMode=yes "${alias}" \

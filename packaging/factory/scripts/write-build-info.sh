@@ -14,6 +14,26 @@ SOURCE_ARCHIVE="$5"
 SOURCE_SHA256="$6"
 BUILDER_IMAGE="$7"
 
+for field in TARGET VERSION; do
+    value="${!field}"
+    [[ -n "${value}" ]] || {
+        printf 'ERROR: %s must not be empty.\n' "${field}" >&2
+        exit 1
+    }
+
+    case "${value}" in
+        *$'\t'*|*$'\n'*|*$'\r'*)
+            printf 'ERROR: %s contains an invalid control character.\n' "${field}" >&2
+            exit 1
+            ;;
+    esac
+done
+
+[[ "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+    printf 'ERROR: VERSION must use MAJOR.MINOR.PATCH format.\n' >&2
+    exit 1
+}
+
 for command in find sort sha256sum date; do
     command -v "${command}" >/dev/null 2>&1 || {
         printf 'ERROR: Required command not found: %s\n' "${command}" >&2
@@ -26,7 +46,7 @@ done
     exit 1
 }
 
-for file in SHA256SUMS BUILD-INFO.txt; do
+for file in SHA256SUMS BUILD-INFO.txt PACKAGE-MANIFEST; do
     if [[ -e "${OUTPUT_DIR}/${file}" ]]; then
         printf 'ERROR: Refusing to overwrite existing file: %s\n' "${OUTPUT_DIR}/${file}" >&2
         exit 1
@@ -69,4 +89,16 @@ fi
     sha256sum --check SHA256SUMS
 )
 
-printf 'Build records created successfully in %s\n' "${OUTPUT_DIR}"
+{
+    printf 'KDE-KEYCAST-MANIFEST\t1\n'
+    printf 'target\t%s\n' "${TARGET}"
+    printf 'version\t%s\n' "${VERSION}"
+
+    for filename in "${PACKAGE_FILES[@]}"; do
+        checksum="$(sha256sum -- "${OUTPUT_DIR}/${filename}")"
+        checksum="${checksum%% *}"
+        printf 'artifact\t%s\t%s\n' "${checksum}" "${filename}"
+    done
+} > "${OUTPUT_DIR}/PACKAGE-MANIFEST"
+
+printf 'Build records and package manifest created successfully in %s\n' "${OUTPUT_DIR}"
