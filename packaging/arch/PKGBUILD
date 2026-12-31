@@ -7,7 +7,7 @@ arch=('x86_64')
 url="https://github.com/hgmarcury/kde-keycast"
 license=('GPL-3.0-or-later')
 
-_commit=4e0552728bf1f1d8127693862282f698d2c7cb6b
+_commit=cf7bea56c0079132123ccb7912a774315b63d743
 
 depends=(
     'kwin'
