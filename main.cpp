@@ -128,6 +128,8 @@ public:
 
     onlyShortcuts = settings.onlyShortcuts();
 
+    spotlightEffectEnabled = settings.spotlightEffectEnabled();
+
     if (KDEKeyCast::MouseEffect::isSupported()) {
       const bool themeSynced = KDEKeyCast::MouseEffect::setDarkMode(!lightMode);
 
@@ -447,6 +449,26 @@ public slots:
     notifyStateChanged();
   }
 
+  Q_SCRIPTABLE void setSpotlightEffectEnabled(bool enabled) {
+    if (spotlightEffectEnabled == enabled) {
+      return;
+    }
+
+    spotlightEffectEnabled = enabled;
+
+    if (!enabled) {
+      for (VisualEntry &entry : visualQueue)
+        entry.spotlight = false;
+    }
+
+    settings.setSpotlightEffectEnabled(spotlightEffectEnabled);
+
+    qDebug() << "KDE KeyCast: spotlight effect =" << spotlightEffectEnabled;
+
+    update();
+    notifyStateChanged();
+  }
+
   Q_SCRIPTABLE void setLightMode(bool enabled) {
     if (lightMode == enabled) {
       return;
@@ -511,6 +533,7 @@ public slots:
         {QStringLiteral("compactMode"), compactMode},
         {QStringLiteral("lightMode"), lightMode},
         {QStringLiteral("hideKeys"), hideKeys},
+        {QStringLiteral("spotlightEffectEnabled"), spotlightEffectEnabled},
         {QStringLiteral("onlyShortcuts"), onlyShortcuts},
         {QStringLiteral("alwaysOnTop"), alwaysOnTop},
         {QStringLiteral("pauseInput"), pauseInput},
@@ -757,7 +780,46 @@ protected:
           }
         }
 
-        qreal componentX = x + (draw.width - totalWidth) / 2.0;
+        const bool spotlightActive =
+            entry.spotlight && spotlightEffectEnabled;
+
+        const qreal spotlightProgress =
+            qBound<qreal>(0.0, age / 450.0, 1.0);
+
+        qreal spotlightScale = 1.0;
+        const qreal spotlightScaleAmount =
+            qMax<qreal>(0.0, draw.spotlightScale - 1.0);
+
+        if (spotlightActive) {
+          if (spotlightProgress < 0.22) {
+            const qreal t = spotlightProgress / 0.22;
+            const qreal eased = t * t * (3.0 - 2.0 * t);
+            spotlightScale += spotlightScaleAmount * eased;
+          } else {
+            const qreal t = (spotlightProgress - 0.22) / 0.78;
+            const qreal remaining = 1.0 - t;
+            spotlightScale +=
+                spotlightScaleAmount * remaining * remaining;
+          }
+        }
+
+        const qreal contentX = x + (draw.width - totalWidth) / 2.0;
+        const QRectF spotlightRect(contentX, top, totalWidth, boxHeight);
+
+        p.save();
+
+        const QColor spotlightGlowColor =
+            lightMode ? QColor(23, 111, 168) : QColor(98, 213, 255);
+
+        if (spotlightActive) {
+          const QPointF center = spotlightRect.center();
+
+          p.translate(center);
+          p.scale(spotlightScale, spotlightScale);
+          p.translate(-center);
+        }
+
+        qreal componentX = contentX;
 
         /*
          * Si por alguna razón el ancho calculado supera
@@ -771,6 +833,19 @@ protected:
 
           QRectF componentRect(componentX, top, componentWidths.at(i),
                                boxHeight);
+
+          if (spotlightActive) {
+            QColor keyGlow = spotlightGlowColor;
+            keyGlow.setAlpha(qRound((lightMode ? 90.0 : 65.0) * (1.0 - spotlightProgress)));
+
+            p.setBrush(Qt::NoBrush);
+            p.setPen(QPen(keyGlow, 6.0));
+            p.drawRoundedRect(componentRect.adjusted(-3, -3, 3, 3), 13, 13);
+
+            keyGlow.setAlpha(qRound((lightMode ? 125.0 : 90.0) * (1.0 - spotlightProgress)));
+            p.setPen(QPen(keyGlow, 2.0));
+            p.drawRoundedRect(componentRect.adjusted(-2, -2, 2, 2), 12, 12);
+          }
 
           KDEKeyCast::KeycapRenderer::paint(p, componentRect, components.at(i),
                                             componentLegends.at(i), true,
@@ -786,15 +861,27 @@ protected:
             componentX += separatorGap;
 
             p.setFont(mainFont);
-            p.setPen(secondaryColor);
 
             QRectF plusRect(componentX, top, separatorWidth, boxHeight);
 
+            if (spotlightActive) {
+              QColor plusGlow = spotlightGlowColor;
+              plusGlow.setAlpha(qRound((lightMode ? 65.0 : 45.0) * (1.0 - spotlightProgress)));
+              p.setPen(plusGlow);
+              p.drawText(plusRect.translated(-0.7, 0), Qt::AlignCenter,
+                         separator);
+              p.drawText(plusRect.translated(0.7, 0), Qt::AlignCenter,
+                         separator);
+            }
+
+            p.setPen(secondaryColor);
             p.drawText(plusRect, Qt::AlignCenter, separator);
 
             componentX += separatorWidth + separatorGap;
           }
         }
+
+        p.restore();
 
       } else {
 
@@ -1200,6 +1287,13 @@ private:
     if (KDEKeyCast::VisualEntryManager::addKeyboard(
             visualQueue, keys, combination, linuxKeyCode, pauseInput,
             onlyShortcuts, displayDurationMs, hideKeys)) {
+      if (combination && spotlightEffectEnabled) {
+        for (VisualEntry &entry : visualQueue)
+          entry.spotlight = false;
+
+        visualQueue.last().spotlight = true;
+      }
+
       update();
     }
   }
@@ -1628,6 +1722,10 @@ private:
     setOnlyShortcuts(!onlyShortcuts);
   }
 
+  void toggleSpotlightEffect() {
+    setSpotlightEffectEnabled(!spotlightEffectEnabled);
+  }
+
   void showShortcutHelp() {
     ShortcutHelpDialog dialog(this);
     dialog.exec();
@@ -1690,6 +1788,7 @@ private:
   bool alwaysOnTop = true;
   bool lightMode = false;
   bool hideKeys = false;
+  bool spotlightEffectEnabled = true;
   bool pauseInput = false;
   bool clickThrough = false;
   qint64 displayDurationMs = 1800;
@@ -1707,6 +1806,7 @@ KDEKeyCast::ContextMenuState KeyCast::getContextMenuState() const {
   state.lightMode = lightMode;
   state.hideKeys = hideKeys;
   state.onlyShortcuts = onlyShortcuts;
+  state.spotlightEffectEnabled = spotlightEffectEnabled;
   state.pauseInput = pauseInput;
   state.clickThrough = clickThrough;
   state.alwaysOnTop = alwaysOnTop;
@@ -1725,6 +1825,7 @@ KDEKeyCast::ContextMenu::Actions KeyCast::createContextMenuActions() {
   actions.toggleLightMode = [this]() { toggleLightMode(); };
   actions.toggleHideKeys = [this]() { toggleHideKeys(); };
   actions.toggleOnlyShortcuts = [this]() { toggleOnlyShortcuts(); };
+  actions.toggleSpotlightEffect = [this]() { toggleSpotlightEffect(); };
   actions.togglePauseInput = [this]() { togglePauseInput(); };
   actions.toggleClickThrough = [this]() { toggleClickThrough(); };
   actions.toggleAlwaysOnTop = [this]() { toggleAlwaysOnTop(); };

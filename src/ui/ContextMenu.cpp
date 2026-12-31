@@ -145,6 +145,14 @@ QMenu *ContextMenu::create(
           callback();
       });
 
+  QPointer<SwitchButton> spotlightButton = addSwitchAction(
+      *menu, QCoreApplication::translate("ContextMenu", "Spotlight effect"),
+      state.spotlightEffectEnabled,
+      [callback = actions.toggleSpotlightEffect](bool) {
+        if (callback)
+          callback();
+      });
+
   QPointer<SwitchButton> shortcutsButton = addSwitchAction(
       *menu, QCoreApplication::translate("ContextMenu", "Only shortcuts"),
       state.onlyShortcuts, [callback = actions.toggleOnlyShortcuts](bool) {
@@ -210,7 +218,8 @@ QMenu *ContextMenu::create(
   QObject::connect(
       menu, &QMenu::aboutToShow, menu,
       [stateProvider, compactButton, lightButton, mouseButton,
-       hideKeysButton, shortcutsButton, pauseButton, clickThroughButton,
+       hideKeysButton, shortcutsButton, spotlightButton, pauseButton,
+      clickThroughButton,
        alwaysOnTopButton]() {
         const ContextMenuState current = stateProvider();
 
@@ -229,6 +238,10 @@ QMenu *ContextMenu::create(
         if (hideKeysButton) {
           const QSignalBlocker blocker(hideKeysButton);
           hideKeysButton->setChecked(current.hideKeys);
+        }
+        if (spotlightButton) {
+          const QSignalBlocker blocker(spotlightButton);
+          spotlightButton->setChecked(current.spotlightEffectEnabled);
         }
         if (shortcutsButton) {
           const QSignalBlocker blocker(shortcutsButton);

@@ -26,4 +26,5 @@ struct VisualEntry
     bool composePending = false;
     bool keyboardEntry = false;
     bool maskKeyboard = false;
+    bool spotlight = false;
 };

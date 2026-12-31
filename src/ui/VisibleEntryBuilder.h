@@ -22,6 +22,7 @@ struct PreparedVisualEntry {
     QStringList secondary;
     QStringList keySecondary;
     QStringList visualKeys;
+    qreal spotlightScale = 1.0;
 };
 
 struct VisibleEntryBuildResult {
