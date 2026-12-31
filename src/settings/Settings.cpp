@@ -119,4 +119,16 @@ void Settings::setMouseEffectEnabled(bool value) {
 
   settings.setValue(QStringLiteral("mouseEffectEnabled"), value);
 }
+
+bool Settings::spotlightEffectEnabled() const {
+  const QSettings settings = createSettings();
+
+  return settings.value(QStringLiteral("spotlightEffectEnabled"), true).toBool();
+}
+
+void Settings::setSpotlightEffectEnabled(bool value) {
+  QSettings settings = createSettings();
+
+  settings.setValue(QStringLiteral("spotlightEffectEnabled"), value);
+}
 } // namespace KDEKeyCast

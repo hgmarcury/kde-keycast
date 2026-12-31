@@ -46,6 +46,10 @@
             <translation>Ocultar teclas</translation>
         </message>
         <message>
+            <source>Spotlight effect</source>
+            <translation>Efecto Spotlight</translation>
+        </message>
+        <message>
             <location filename="../src/ui/ContextMenu.cpp" line="128" />
             <source>Only shortcuts</source>
             <translation>Solo combinaciones de teclas</translation>

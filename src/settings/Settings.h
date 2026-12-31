@@ -38,6 +38,9 @@ public:
   bool mouseEffectEnabled() const;
   void setMouseEffectEnabled(bool value);
 
+  bool spotlightEffectEnabled() const;
+  void setSpotlightEffectEnabled(bool value);
+
 private:
   static constexpr qint64 MinDisplayDurationMs = 500;
   static constexpr qint64 MaxDisplayDurationMs = 5000;

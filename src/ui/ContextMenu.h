@@ -19,6 +19,7 @@ struct ContextMenuState {
   bool lightMode = false;
   bool hideKeys = false;
   bool onlyShortcuts = false;
+  bool spotlightEffectEnabled = true;
   bool pauseInput = false;
   bool clickThrough = false;
   bool alwaysOnTop = true;
@@ -34,6 +35,7 @@ public:
     std::function<void()> toggleMouseEffect;
     std::function<void()> toggleHideKeys;
     std::function<void()> toggleOnlyShortcuts;
+   std::function<void()> toggleSpotlightEffect;
     std::function<void()> togglePauseInput;
     std::function<void()> toggleClickThrough;
     std::function<void()> toggleAlwaysOnTop;

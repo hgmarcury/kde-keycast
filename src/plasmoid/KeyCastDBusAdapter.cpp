@@ -121,6 +121,7 @@ bool KeyCastDBusAdapter::setOption(const QString &name, const QVariant &value)
         {QStringLiteral("clickThrough"), QStringLiteral("setClickThrough")},
         {QStringLiteral("mouseEffectEnabled"), QStringLiteral("setMouseEffectEnabled")},
         {QStringLiteral("hideKeys"), QStringLiteral("setHideKeys")},
+        {QStringLiteral("spotlightEffectEnabled"), QStringLiteral("setSpotlightEffectEnabled")},
         {QStringLiteral("lightMode"), QStringLiteral("setLightMode")},
         {QStringLiteral("compactMode"), QStringLiteral("setCompactMode")},
     };

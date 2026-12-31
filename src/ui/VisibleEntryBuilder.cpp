@@ -173,6 +173,26 @@ VisibleEntryBuildResult VisibleEntryBuilder::build(
             boxWidth = qMax(minimumBoxWidth, textWidth + 28);
         }
 
+        qreal spotlightScale = 1.0;
+
+        if (entry.spotlight && entry.combination) {
+            const int originalWidth = boxWidth;
+            const int desiredExtra = (originalWidth * 18 + 99) / 100;
+            const int spacingRequired =
+                result.entries.isEmpty() ? 0 : spacing;
+
+            const int availableForEntry =
+                availableWidth - sideMargin * 2 - result.usedWidth -
+                spacingRequired;
+
+            const int actualExtra =
+                qBound(0, availableForEntry - originalWidth, desiredExtra);
+
+            boxWidth += actualExtra;
+            spotlightScale =
+                1.0 + static_cast<qreal>(actualExtra) / originalWidth;
+        }
+
         const int requiredWidth =
             result.entries.isEmpty() ? boxWidth : boxWidth + spacing;
 
@@ -183,7 +203,7 @@ VisibleEntryBuildResult VisibleEntryBuilder::build(
 
         result.entries.prepend(
             PreparedVisualEntry{i, boxWidth, primary, secondary,
-                                keySecondary, visualKeys});
+                                keySecondary, visualKeys, spotlightScale});
 
         result.usedWidth += requiredWidth;
     }

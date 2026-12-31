@@ -130,6 +130,14 @@ PlasmoidItem {
             }
 
             PlasmaComponents.Switch {
+                text: i18nc("ContextMenu", "Spotlight effect")
+                checked: adapter.state.spotlightEffectEnabled ?? true
+                enabled: adapter.connected
+                Layout.fillWidth: true
+                onToggled: adapter.setOption("spotlightEffectEnabled", checked)
+            }
+
+            PlasmaComponents.Switch {
                 text: i18nc("ContextMenu", "Only shortcuts")
                 checked: adapter.state.onlyShortcuts ?? false
                 enabled: adapter.connected
