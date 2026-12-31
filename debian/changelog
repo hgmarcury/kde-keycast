@@ -1,3 +1,19 @@
+kde-keycast (1.5.0-1+resolute1) resolute; urgency=medium
+
+  * Add Spotlight effect for keyboard shortcut combinations.
+  * Add spring animation and adaptive glow in light and dark modes.
+  * Add persistent Spotlight controls to the application menu and Plasma applet.
+
+ -- Marc G. <hgmarcury@gmail.com>  Thu, 31 Dec 2026 09:30:00 +0100
+
+kde-keycast (1.5.0-1+noble1) noble; urgency=medium
+
+  * Add Spotlight effect for keyboard shortcut combinations.
+  * Add spring animation and adaptive glow in light and dark modes.
+  * Add persistent Spotlight controls to the application menu and Plasma applet.
+
+ -- Marc G. <hgmarcury@gmail.com>  Thu, 31 Dec 2026 09:30:00 +0100
+
 kde-keycast (1.4.0-1+resolute1) resolute; urgency=medium
 
   * Add native KDE Plasma system tray applet and configuration controls.

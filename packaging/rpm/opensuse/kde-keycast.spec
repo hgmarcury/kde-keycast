@@ -1,6 +1,6 @@
 
 Name:           kde-keycast
-Version:        1.4.0
+Version:        1.5.0
 %global commit 4e0552728bf1f1d8127693862282f698d2c7cb6b
 Release:        1
 Summary:        Keyboard and mouse visualizer for KDE Plasma
@@ -101,6 +101,11 @@ fi
 %{_datadir}/kde-keycast/translations/kde-keycast_es.qm
 
 %changelog
+* Thu Dec 31 2026 Marc G. <hgmarcury@gmail.com> - 1.5.0-1
+- Add Spotlight effect for keyboard shortcut combinations.
+- Add spring animation and adaptive glow in light and dark modes.
+- Add persistent Spotlight controls to the application menu and Plasma applet.
+
 * Tue Dec 22 2026 Marc G. <hgmarcury@gmail.com> - 1.4.0-1
 - Add native Plasma system tray applet and configuration controls.
 - Improve QML module installation and packaging support.
