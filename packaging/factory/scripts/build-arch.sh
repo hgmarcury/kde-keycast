@@ -49,6 +49,9 @@ container_build() {
         "${build_dir}/PKGBUILD"
 
     cd "${build_dir}"
+    printf 'Refreshing Arch Linux before dependency resolution...\n'
+    sudo pacman -Syu --noconfirm
+
     printf 'Building EndeavourOS/Arch package from verified local sources...\n'
     makepkg --syncdeps --noconfirm
 
@@ -105,11 +108,18 @@ done
 )
 
 if [[ -e "${ARCH_OUTPUT_DIR}" ]]; then
-    printf 'ERROR: Output directory already exists; refusing to overwrite: %s\n' "${ARCH_OUTPUT_DIR}" >&2
-    exit 1
-fi
+    if [[ ! -d "${ARCH_OUTPUT_DIR}" ]]; then
+        printf 'ERROR: Output path exists but is not a directory: %s\n' "${ARCH_OUTPUT_DIR}" >&2
+        exit 1
+    fi
 
-mkdir -p "${ARCH_OUTPUT_DIR}"
+    if find "${ARCH_OUTPUT_DIR}" -mindepth 1 -maxdepth 1 -print -quit | grep -q .; then
+        printf 'ERROR: Output directory is not empty; refusing to overwrite: %s\n' "${ARCH_OUTPUT_DIR}" >&2
+        exit 1
+    fi
+else
+    mkdir -p "${ARCH_OUTPUT_DIR}"
+fi
 
 printf 'Building Arch builder image: %s\n' "${IMAGE_NAME}"
 docker build \
