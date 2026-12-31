@@ -132,10 +132,10 @@ separate attempt-NN directories; previous logs are retained.
 
 ### Package trust
 
-The guest installer contains version-specific package filenames and SHA256
-hashes. When preparing a new release, update those values to match the
-artifacts from that release and review the helper before installing it on
-guests.
+The guest installer reads the target, version, package filename and SHA256
+checksum from the transferred PACKAGE-MANIFEST. It validates the manifest and
+package before invoking the distribution package manager. No version-specific
+filenames or hashes need to be maintained in the installer.
 
 The openSUSE helper uses zypper --allow-unsigned-rpm for the locally built,
 unsigned RPM. This is scoped to the helper's local-package installation;
